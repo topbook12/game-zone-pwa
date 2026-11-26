@@ -28,11 +28,6 @@ import { LanguageToggle } from '@/components/language-toggle'
 import { SettingsButton } from '@/components/settings-dialog'
 import { WelcomeTour } from '@/components/welcome-tour'
 import { HowToPlayButton } from '@/components/how-to-play'
-import { Leaderboard } from '@/components/leaderboard'
-import { AchievementsDialog } from '@/components/achievements-dialog'
-import { ProfileDialog } from '@/components/profile-dialog'
-import { ShopDialog } from '@/components/shop-dialog'
-import { PremiumDialog } from '@/components/premium-dialog'
 import { PushReminderButton } from '@/components/push-reminder-button'
 import { GameErrorBoundary } from '@/components/error-boundary'
 import { useI18n } from '@/lib/i18n'
@@ -64,6 +59,25 @@ const SnakeGame = dynamic(() => import('@/components/snake-game').then((m) => m.
 const ParkingGame = dynamic(() => import('@/components/parking-game').then((m) => m.ParkingGame), {
   ssr: false,
   loading: () => <GameChunkLoader />,
+})
+
+/* Phase 4 (Day 31–33): dialogs load on FIRST OPEN, not with the hub.
+ * Once opened they stay mounted so Radix close animations keep working. */
+const Leaderboard = dynamic(() => import('@/components/leaderboard').then((m) => m.Leaderboard), {
+  ssr: false,
+})
+const AchievementsDialog = dynamic(
+  () => import('@/components/achievements-dialog').then((m) => m.AchievementsDialog),
+  { ssr: false }
+)
+const ProfileDialog = dynamic(() => import('@/components/profile-dialog').then((m) => m.ProfileDialog), {
+  ssr: false,
+})
+const ShopDialog = dynamic(() => import('@/components/shop-dialog').then((m) => m.ShopDialog), {
+  ssr: false,
+})
+const PremiumDialog = dynamic(() => import('@/components/premium-dialog').then((m) => m.PremiumDialog), {
+  ssr: false,
 })
 
 /** Lightweight placeholder shown while a game chunk downloads. */
@@ -105,6 +119,12 @@ export function GameHub() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [shopOpen, setShopOpen] = useState(false)
   const [vipOpen, setVipOpen] = useState(false)
+  /* Phase 4: mount dialog chunks only after the first open (see dynamic consts) */
+  const [boardEver, setBoardEver] = useState(false)
+  const [achEver, setAchEver] = useState(false)
+  const [profileEver, setProfileEver] = useState(false)
+  const [shopEver, setShopEver] = useState(false)
+  const [vipEver, setVipEver] = useState(false)
   const [avatar, setAvatar] = useState('🎮')
   const [daily, setDaily] = useState(false) // quiz opened in daily mode
   const [dailyStamp, setDailyStamp] = useState(0) // re-mount daily status card after a run
@@ -134,6 +154,29 @@ export function GameHub() {
   const openQuiz = (asDaily = false) => {
     setDaily(asDaily)
     setView('quiz')
+  }
+
+  /* Dialog openers — flip the "ever" flag so the chunk loads on first open */
+  const openBoard = () => {
+    setBoardEver(true)
+    setBoardOpen(true)
+  }
+  const openAch = () => {
+    setAchEver(true)
+    setAchOpen(true)
+  }
+  const openProfile = () => {
+    setProfileEver(true)
+    setProfileOpen(true)
+    setAvatar(getAvatar())
+  }
+  const openShop = () => {
+    setShopEver(true)
+    setShopOpen(true)
+  }
+  const openVip = () => {
+    setVipEver(true)
+    setVipOpen(true)
   }
 
   const games = [
@@ -226,7 +269,7 @@ export function GameHub() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setVipOpen(true)}
+              onClick={openVip}
               className={
                 premium.active
                   ? 'border-amber-500/50 bg-gradient-to-r from-amber-500/25 to-orange-500/25 px-2.5 font-black text-amber-300 hover:from-amber-500/40 hover:to-orange-500/40'
@@ -240,7 +283,7 @@ export function GameHub() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setShopOpen(true)}
+              onClick={openShop}
               className="border-amber-500/40 bg-amber-500/10 px-2.5 font-bold text-amber-300 hover:bg-amber-500/20 hover:text-amber-200"
               aria-label={t.coins.shopAria}
             >
@@ -250,10 +293,7 @@ export function GameHub() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => {
-                setProfileOpen(true)
-                setAvatar(getAvatar())
-              }}
+              onClick={openProfile}
               className="border-zinc-700 bg-zinc-900 px-2.5 text-zinc-200 hover:bg-zinc-800 hover:text-amber-300"
               aria-label={t.profile.openAria}
             >
@@ -265,7 +305,7 @@ export function GameHub() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setAchOpen(true)}
+              onClick={openAch}
               className="border-zinc-700 bg-zinc-900 text-teal-300 hover:bg-zinc-800 hover:text-teal-200"
               aria-label={t.hub.achievementsAria}
             >
@@ -275,7 +315,7 @@ export function GameHub() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setBoardOpen(true)}
+              onClick={openBoard}
               className="border-zinc-700 bg-zinc-900 text-amber-300 hover:bg-zinc-800 hover:text-amber-200"
               aria-label={t.hub.leaderboardAria}
             >
@@ -432,7 +472,7 @@ export function GameHub() {
                       </div>
                     </div>
                     <Button
-                      onClick={() => setVipOpen(true)}
+                      onClick={openVip}
                       className="shrink-0 bg-gradient-to-r from-amber-500 to-orange-500 font-bold text-stone-950 hover:from-amber-400 hover:to-orange-400"
                       aria-label={t.hub.vipAria}
                     >
@@ -479,7 +519,7 @@ export function GameHub() {
                       game.id === 'parking' && !premium.active && !parkingFreeWindowPassed()
                     const openGame = () => {
                       if (parkingLocked) {
-                        setVipOpen(true)
+                        openVip()
                         return
                       }
                       game.onClick()
@@ -700,11 +740,11 @@ export function GameHub() {
       </main>
 
       {/* Global leaderboard + achievements + profile + shop + VIP dialogs */}
-      <Leaderboard open={boardOpen} onOpenChange={setBoardOpen} />
-      <AchievementsDialog open={achOpen} onOpenChange={setAchOpen} />
-      <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
-      <ShopDialog open={shopOpen} onOpenChange={setShopOpen} />
-      <PremiumDialog open={vipOpen} onOpenChange={setVipOpen} />
+      {boardEver && <Leaderboard open={boardOpen} onOpenChange={setBoardOpen} />}
+      {achEver && <AchievementsDialog open={achOpen} onOpenChange={setAchOpen} />}
+      {profileEver && <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />}
+      {shopEver && <ShopDialog open={shopOpen} onOpenChange={setShopOpen} />}
+      {vipEver && <PremiumDialog open={vipOpen} onOpenChange={setVipOpen} />}
 
       {/* Achievement toasts */}
       <Toaster

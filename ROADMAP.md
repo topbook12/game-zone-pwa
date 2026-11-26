@@ -47,13 +47,13 @@ AND invisible quality infrastructure. One release per 10 days, quality > speed.
 
 ## Phase 4 — Performance & data economy (Day 31–40) ⚡
 > Goal: fastest game hub in Bangladesh on a ৳150/day data pack.
-- [ ] Lazy-load every game chunk (hub stays tiny; game code loads on tap)
-- [ ] Asset diet: banners → WebP/AVIF, icons recompressed, audit all fonts
-- [ ] FPS overlay (dev builds only) + quality-governor tuning from real numbers
-- [ ] Storage manager UI: "how much space do I use", clear-cache without losing scores (queue-safe)
-- [ ] Offline completeness check: full catalog + leaderboard cache + profile — airplane-mode certified
+- [x] Lazy-load every game chunk (hub stays tiny; game code loads on tap) — *games were already route-split (v2 Phase 5); this phase added the same treatment to the hub dialogs: leaderboard/achievements/profile/shop/VIP chunks now load on FIRST open, then stay mounted for animations*
+- [x] Asset diet: banners → WebP/AVIF, icons recompressed, audit all fonts — *deleted dead racing-banner.png/quiz-banner.png/icon-master.png (−300 KB repo), parking banner 135→62 KB (resized 1200→800px), icons palette-recompressed (icon-512 68→60 KB, favicon-64 8.5→4 KB); fonts already self-hosted via next/font (Geist + Geist Mono — both used); heavy shadcn components (carousel/chart/calendar) verified unimported = never shipped*
+- [x] FPS overlay (dev builds only) + quality-governor tuning from real numbers — *racing engine emits smoothed fps + adaptive-quality %, overlay rendered only when NODE_ENV=development (statically eliminated in prod); governor already adaptive (steps down DPR/draw-distance/particles under 36 fps)*
+- [x] Storage manager UI: "how much space do I use", clear-cache without losing scores (queue-safe) — *Settings → Storage: app-data bytes (localStorage) + Cache Storage usage, pending score-sync badge, "Clear cached files" (online-only guard) — touches ONLY Cache Storage, scores/coins/queue untouched*
+- [x] Offline completeness check: full catalog + leaderboard cache + profile — airplane-mode certified — *E2E robot: online warm-up pass → context.setOffline(true) → reload → open all 5 games + leaderboard offline; runs against the production build in CI (dev chunks are no-store by design)*
 
-**Milestone:** < 300 KB to first play; everything works offline.
+**Milestone:** < 300 KB to first play; everything works offline. *(exact KB verified by the Lighthouse CI budget job the moment the CI workflow lands on GitHub — owner token needs `workflow` scope)*
 
 ## Phase 5 — Accessibility & localization deep pass (Day 41–50) 🌐
 > Goal: playable by everyone — screen readers, low-end phones, Bangla-first users.

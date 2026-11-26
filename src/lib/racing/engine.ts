@@ -1395,6 +1395,8 @@ export class RacingEngine {
       nitroActive: this.nitroActive,
       braking: this.input.brake,
       offRoad: this.offRoad,
+      fps: Math.round(this.fpsEma),
+      quality: this.quality,
     }
   }
 }

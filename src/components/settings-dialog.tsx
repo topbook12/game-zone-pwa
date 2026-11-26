@@ -6,8 +6,16 @@
  * State lives in `src/lib/settings.ts`; games read it live.
  */
 
-import { useState } from 'react'
-import { Eraser, Languages, Leaf, Settings, Volume2, Vibrate } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Database,
+  Eraser,
+  Languages,
+  Leaf,
+  Settings,
+  Volume2,
+  Vibrate,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -156,6 +164,9 @@ export function SettingsDialog({
               </div>
             </Row>
 
+            {/* Storage manager (Phase 4): usage + clear-cache, scores safe */}
+            <StorageSection />
+
             {/* Reset progress */}
             <div className="mt-2 rounded-xl border border-red-500/25 bg-red-500/5 p-3">
               <div className="flex items-center gap-2 text-sm font-bold text-red-300">
@@ -225,6 +236,128 @@ function Row({
         </div>
       </div>
       <div className="shrink-0">{children}</div>
+    </div>
+  )
+}
+
+/** Bytes → human size (EN units in both languages — universal on phones). */
+function fmtBytes(b: number): string {
+  if (!Number.isFinite(b) || b < 0) return '—'
+  if (b < 1024) return `${b} B`
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`
+  return `${(b / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/**
+ * Storage manager (Phase 4, Day 36–37): show what the PWA keeps on this
+ * phone and let the player free space WITHOUT losing anything. Clearing
+ * only touches Cache Storage — scores, coins, progress and the offline
+ * sync queue (localStorage) are never erased, so queued scores still sync.
+ */
+function StorageSection() {
+  const { t } = useI18n()
+  const [appBytes, setAppBytes] = useState<number | null>(null)
+  const [fileBytes, setFileBytes] = useState<number | null>(null)
+  const [queueN, setQueueN] = useState(0)
+  const [online, setOnline] = useState(true)
+  const [clearing, setClearing] = useState(false)
+
+  /* Runs when the dialog opens (Radix mounts content on open). Deferred
+   * one tick — keeps effects free of synchronous state writes. */
+  const measure = useCallback(async () => {
+    let local = 0
+    let queue = 0
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i)
+        if (!k) continue
+        local += k.length + (localStorage.getItem(k)?.length ?? 0)
+        if (k === 'gz-score-queue') {
+          try {
+            const parsed: unknown = JSON.parse(localStorage.getItem(k) ?? '[]')
+            if (Array.isArray(parsed)) queue = parsed.length
+          } catch {
+            /* unreadable queue — never block the UI on it */
+          }
+        }
+      }
+    } catch {
+      /* storage blocked */
+    }
+    setAppBytes(local * 2) // UTF-16 approximation
+    setQueueN(queue)
+    setOnline(navigator.onLine)
+    try {
+      if (navigator.storage?.estimate) {
+        const est = await navigator.storage.estimate()
+        setFileBytes(est.usage ?? null)
+      }
+    } catch {
+      /* estimate unsupported */
+    }
+  }, [])
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void measure()
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [measure])
+
+  const handleClear = async () => {
+    setClearing(true)
+    try {
+      const keys = await caches.keys()
+      await Promise.all(keys.map((k) => caches.delete(k)))
+      toast.success(t.settings.storageCleared)
+      void measure()
+    } catch {
+      /* cache API blocked — nothing to clear */
+    } finally {
+      setClearing(false)
+    }
+  }
+
+  return (
+    <div className="mt-2 rounded-xl border border-zinc-700/60 bg-zinc-800/40 p-3">
+      <div className="flex items-center gap-2 text-sm font-bold text-amber-200">
+        <Database className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {t.settings.storage}
+      </div>
+      <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">{t.settings.storageDesc}</p>
+
+      <dl className="mt-2.5 flex flex-col gap-1.5 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="min-w-0 truncate text-zinc-300">{t.settings.storageAppData}</dt>
+          <dd className="shrink-0 font-bold tabular-nums text-zinc-100" data-storage="app">
+            {appBytes === null ? t.settings.storageUnknown : fmtBytes(appBytes)}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="min-w-0 truncate text-zinc-300">{t.settings.storageFiles}</dt>
+          <dd className="shrink-0 font-bold tabular-nums text-zinc-100" data-storage="files">
+            {fileBytes === null ? t.settings.storageUnknown : fmtBytes(fileBytes)}
+          </dd>
+        </div>
+      </dl>
+
+      {queueN > 0 && (
+        <p className="mt-2 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300">
+          {t.settings.storageQueue.replace('{n}', String(queueN))}
+        </p>
+      )}
+
+      <Button
+        variant="outline"
+        onClick={() => void handleClear()}
+        disabled={clearing || !online}
+        className="mt-2.5 min-h-10 w-full border-zinc-600 bg-transparent text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-amber-200"
+      >
+        {t.settings.storageClear}
+      </Button>
+      <p className="mt-1.5 text-[11px] leading-snug text-zinc-500">
+        {t.settings.storageClearDesc}
+      </p>
     </div>
   )
 }

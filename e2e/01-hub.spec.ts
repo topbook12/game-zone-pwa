@@ -79,6 +79,10 @@ test.describe('hub', () => {
     await expect(dialog).toContainText(/Sound/i)
     await expect(dialog).toContainText(/Vibration|Haptics/i)
     await expect(dialog).toContainText(/Data/i)
+    /* Phase 4 storage manager: usage numbers render, clear button present */
+    await expect(dialog).toContainText(/Storage|স্টোরেজ/)
+    await expect(dialog.getByRole('button', { name: /Clear cached files|ক্যাশ ফাইল মুছুন/ })).toBeVisible()
+    await expect(dialog.locator('[data-storage="app"]')).toContainText(/KB|B|MB|…/)
 
     await page.keyboard.press('Escape')
     await expect(dialog).not.toBeVisible()

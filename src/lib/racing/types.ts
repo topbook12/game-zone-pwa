@@ -15,6 +15,9 @@ export interface HudData {
   nitroActive: boolean
   braking: boolean
   offRoad: boolean
+  /** Dev-only FPS overlay (Phase 4): smoothed fps + adaptive quality 0..1. */
+  fps: number
+  quality: number
 }
 
 export interface GameResult {

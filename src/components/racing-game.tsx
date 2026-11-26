@@ -128,8 +128,13 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
   const distRef = useRef<HTMLSpanElement | null>(null)
   const ovtRef = useRef<HTMLSpanElement | null>(null)
   const nitroFillRef = useRef<HTMLDivElement | null>(null)
+  /* Dev-only FPS overlay (Phase 4) — refs written per frame, zero prod cost. */
+  const fpsNumRef = useRef<HTMLSpanElement | null>(null)
 
   const onFrame = useCallback((h: HudData) => {
+    if (fpsNumRef.current) {
+      fpsNumRef.current.textContent = `${h.fps} fps · quality ${Math.round(h.quality * 100)}%`
+    }
     if (speedNumRef.current) speedNumRef.current.textContent = Math.round(h.speedKmh).toString()
     if (ringRef.current) {
       const p = Math.min(1, h.speedKmh / RING_MAX_KMH)
@@ -492,6 +497,17 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
       aria-label={t.racing.appAria}
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+
+      {/* Dev-only FPS overlay (Phase 4): real governor numbers while tuning.
+          Statically eliminated from production builds. */}
+      {process.env.NODE_ENV === 'development' && showHud && (
+        <div
+          data-hud="fps"
+          className="pointer-events-none absolute bottom-1.5 left-1/2 z-20 -translate-x-1/2 rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-bold tabular-nums text-lime-300"
+        >
+          <span ref={fpsNumRef}>— fps</span>
+        </div>
+      )}
 
       {/* ---------------- HUD ---------------- */}
       {showHud && (
