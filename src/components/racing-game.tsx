@@ -32,8 +32,10 @@ import { checkAchievements } from '@/lib/achievements'
 import { earnPlayCoins, computePlayCoins } from '@/lib/coins'
 import { getCarColor, getTrail, useCosmetics } from '@/lib/cosmetics'
 import { fmt, useI18n, getLang } from '@/lib/i18n'
+import { formatNum } from '@/lib/bn'
 import { readSettings, updateSettings, useSettings } from '@/lib/settings'
 import { HowToPlayButton } from '@/components/how-to-play'
+import { SrLive } from '@/components/sr-live'
 
 const RING_R = 42
 const RING_C = 2 * Math.PI * RING_R
@@ -110,14 +112,22 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
     if (en) en.autoGas = touchMode
   }, [touchMode])
 
-  /* Settings Center (Phase 2): sound / haptics / data-saver apply live */
+  /* Settings Center (Phase 2): sound / haptics / data-saver apply live.
+     Phase 5: the OS reduce-motion switch also drops engine eye-candy. */
   const settings = useSettings()
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   useEffect(() => {
     const nextMuted = !settings.sound
     setMuted(nextMuted)
     soundRef.current?.setMuted(nextMuted)
-    engineRef.current?.setDataSaver(settings.dataSaver)
-  }, [settings.sound, settings.dataSaver])
+    engineRef.current?.setDataSaver(settings.dataSaver || reduceMotion)
+  }, [settings.sound, settings.dataSaver, reduceMotion])
+
+  /* Phase 5 — screen-reader live region + string lookups inside per-frame callbacks */
+  const [srMsg, setSrMsg] = useState('')
+  const tRef = useRef(t)
+  tRef.current = t
+  const srThrottle = useRef(0)
 
   /* -------- HUD refs (updated per-frame without re-render) -------- */
   const speedNumRef = useRef<HTMLSpanElement | null>(null)
@@ -135,26 +145,32 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
     if (fpsNumRef.current) {
       fpsNumRef.current.textContent = `${h.fps} fps · quality ${Math.round(h.quality * 100)}%`
     }
-    if (speedNumRef.current) speedNumRef.current.textContent = Math.round(h.speedKmh).toString()
+    if (speedNumRef.current) speedNumRef.current.textContent = formatNum(Math.round(h.speedKmh))
     if (ringRef.current) {
       const p = Math.min(1, h.speedKmh / RING_MAX_KMH)
       ringRef.current.style.strokeDashoffset = `${RING_C * (1 - p)}`
     }
     if (timeNumRef.current) {
-      timeNumRef.current.textContent = Math.max(0, Math.ceil(h.timeLeft)).toString()
+      timeNumRef.current.textContent = formatNum(Math.max(0, Math.ceil(h.timeLeft)))
     }
     if (timeCardRef.current) {
       const low = h.timeLeft < 10
       timeCardRef.current.classList.toggle('tr-time-low', low)
     }
-    if (scoreRef.current) scoreRef.current.textContent = h.score.toLocaleString('en-US')
+    if (scoreRef.current) scoreRef.current.textContent = formatNum(h.score)
     if (distRef.current) distRef.current.textContent = `${h.distanceKm.toFixed(2)} km`
-    if (ovtRef.current) ovtRef.current.textContent = h.overtakes.toString()
+    if (ovtRef.current) ovtRef.current.textContent = formatNum(h.overtakes)
     if (nitroFillRef.current) {
       nitroFillRef.current.style.height = `${Math.round(h.nitro * 100)}%`
       nitroFillRef.current.style.background = h.nitroActive
         ? 'linear-gradient(to top, #fef08a, #f97316)'
         : 'linear-gradient(to top, #fbbf24, #ea580c)'
+    }
+    /* Screen-reader summary every 5 s — the per-frame numbers stay silent. */
+    const now = Date.now()
+    if (now - srThrottle.current > 5000) {
+      srThrottle.current = now
+      setSrMsg(fmt(tRef.current.racing.srStatus, { n: h.score, m: Math.max(0, Math.ceil(h.timeLeft)) }))
     }
   }, [])
 
@@ -166,12 +182,16 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
   const handleEvent = useCallback((ev: GameEvent) => {
     if (ev.type === 'countdown') {
       setCountdown(ev.value)
+      setSrMsg(String(ev.value))
       if (ev.value === 0) {
         setGoFlash(true)
+        setSrMsg(tRef.current.racing.go)
         window.setTimeout(() => setGoFlash(false), 800)
       }
     } else if (ev.type === 'checkpoint') {
-      setToast(`+${ev.bonus}s  CHECKPOINT`)
+      const line = fmt(tRef.current.racing.checkpoint, { n: ev.bonus })
+      setToast(line)
+      setSrMsg(line)
       setToastKey((k) => k + 1)
       if (toastTimer.current) window.clearTimeout(toastTimer.current)
       toastTimer.current = window.setTimeout(() => setToast(null), 1400)
@@ -184,6 +204,7 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
         completeDaily('racing', ev.result.score)
         checkAchievements(getLang())
       }
+      setSrMsg(fmt(tRef.current.racing.srFinal, { n: ev.result.score }))
       setResult({ ...ev.result, isBest })
       setSync(null)
       setCoinGrant(null)
@@ -215,6 +236,7 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
     const p = phaseRef.current
     if (p === 'playing' || p === 'countdown') {
       en.pause()
+      setSrMsg(tRef.current.racing.srPaused)
     } else if (p === 'paused') {
       soundRef.current?.ensure()
       en.resume()
@@ -304,7 +326,7 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
     const engine = new RacingEngine(canvas, { onFrame, onPhase: handlePhase, onEvent: handleEvent }, sound)
     engineRef.current = engine
     engine.setDaily(dailySeed ?? null)
-    engine.setDataSaver(readSettings().dataSaver)
+    engine.setDataSaver(readSettings().dataSaver || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     engine.boot()
     /* Touch devices drive with auto-gas. This bootstrap effect runs AFTER the
        reactive sync above, whose first run finds engineRef still null — without
@@ -496,7 +518,10 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
       role="application"
       aria-label={t.racing.appAria}
     >
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+
+      {/* Phase 5 — calm, periodic screen-reader channel for the fast HUD */}
+      <SrLive message={srMsg} assertive />
 
       {/* Dev-only FPS overlay (Phase 4): real governor numbers while tuning.
           Statically eliminated from production builds. */}
@@ -722,7 +747,7 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
                   </span>
                 </h1>
                 <p className="mt-1.5 text-xs font-bold tracking-[0.35em] text-white/75">
-                  {dailySeed != null && dailyDate ? `DAILY CIRCUIT · ${dailyDate}` : t.racing.circuit}
+                  {dailySeed != null && dailyDate ? fmt(t.racing.dailyCircuit, { d: dailyDate }) : t.racing.circuit}
                 </p>
               </div>
 
@@ -730,7 +755,7 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
                 <Trophy className="h-4 w-4 text-amber-400" />
                 {t.racing.bestScore}{' '}
                 <span className="font-black text-amber-300">
-                  {storedBest.toLocaleString('en-US')}
+                  {formatNum(storedBest)}
                 </span>
               </div>
 
@@ -796,14 +821,14 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
       {phase === 'countdown' && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
           <span key={countdown} className="tr-pop text-[120px] font-black italic text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.6)] sm:text-[160px]">
-            {countdown}
+            {formatNum(countdown)}
           </span>
         </div>
       )}
       {goFlash && phase === 'playing' && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
           <span className="tr-pop text-[110px] font-black italic text-amber-300 drop-shadow-[0_6px_30px_rgba(0,0,0,0.6)] sm:text-[150px]">
-            GO!
+            {t.racing.go}
           </span>
         </div>
       )}
@@ -873,20 +898,20 @@ export function RacingGame({ onExit, dailySeed, dailyDate }: RacingGameProps) {
               <div className="w-full rounded-2xl border border-white/15 bg-black/45 p-4 backdrop-blur-md">
                 <div className="text-[10px] font-bold tracking-[0.25em] text-white/55">{t.racing.finalScore}</div>
                 <div className="text-5xl font-black tabular-nums text-amber-300">
-                  {result.score.toLocaleString('en-US')}
+                  {formatNum(result.score)}
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-white/5 p-2">
                     <div className="text-[9px] font-bold tracking-widest text-white/50">{t.racing.statDistance}</div>
-                    <div className="text-sm font-black text-white">{result.distanceKm.toFixed(2)} km</div>
+                    <div className="text-sm font-black text-white">{formatNum(result.distanceKm.toFixed(2))} km</div>
                   </div>
                   <div className="rounded-xl bg-white/5 p-2">
                     <div className="text-[9px] font-bold tracking-widest text-white/50">{t.racing.statOvertakes}</div>
-                    <div className="text-sm font-black text-white">{result.overtakes}</div>
+                    <div className="text-sm font-black text-white">{formatNum(result.overtakes)}</div>
                   </div>
                   <div className="rounded-xl bg-white/5 p-2">
                     <div className="text-[9px] font-bold tracking-widest text-white/50">{t.racing.statTopSpeed}</div>
-                    <div className="text-sm font-black text-white">{Math.round(result.topSpeedKmh)}</div>
+                    <div className="text-sm font-black text-white">{formatNum(Math.round(result.topSpeedKmh))}</div>
                   </div>
                 </div>
               </div>

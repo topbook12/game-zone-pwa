@@ -38,6 +38,7 @@ import {
 import { fetchTopScores, getPlayerName, setPlayerName, getDeviceId, type GameId } from '@/lib/leaderboard'
 import { referralUrl } from '@/lib/share'
 import { useI18n } from '@/lib/i18n'
+import { formatNum } from '@/lib/bn'
 
 interface Props {
   open: boolean
@@ -295,7 +296,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
                     {GAME_LABEL[g].emoji} {t.hub[`${GAME_LABEL[g].key}Title` as const]}
                   </span>
                   <span className="text-sm font-bold text-amber-300">
-                    {statsSafe.bests[g].toLocaleString('en-US')}
+                    {formatNum(statsSafe.bests[g])}
                   </span>
                 </div>
               ))}

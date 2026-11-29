@@ -5,6 +5,8 @@
  * No accounts — the push subscription endpoint IS the identity.
  */
 
+import { getLang } from '@/lib/i18n'
+
 const OPTIN_KEY = 'gz-push-optin'
 
 export type EnableResult = 'on' | 'denied' | 'unsupported' | 'error'
@@ -67,6 +69,8 @@ export async function enableReminder(): Promise<EnableResult> {
       body: JSON.stringify({
         subscription: sub.toJSON(),
         tz: new Date().getTimezoneOffset(),
+        /* Phase 5: the daily reminder is written in the player's language. */
+        lang: getLang(),
       }),
     })
     if (!res.ok) throw new Error('subscribe failed')

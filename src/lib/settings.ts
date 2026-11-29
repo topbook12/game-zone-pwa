@@ -7,17 +7,26 @@
  - `sound`     — master audio switch (games that synthesize audio read this)
  * - `haptics`  — vibration feedback on supported phones
  * - `dataSaver`— low-graphics mode (3D racing drops draw distance/DPR/particles)
+ * - `numerals` — score display mode: Latin digits (123) or Bangla digits (১২৩)
  */
 
 import { useSyncExternalStore } from 'react'
+
+export type Numerals = 'en' | 'bn'
 
 export interface GameSettings {
   sound: boolean
   haptics: boolean
   dataSaver: boolean
+  numerals: Numerals
 }
 
-const DEFAULTS: GameSettings = { sound: true, haptics: true, dataSaver: false }
+const DEFAULTS: GameSettings = {
+  sound: true,
+  haptics: true,
+  dataSaver: false,
+  numerals: 'en',
+}
 
 const KEY = 'gz-settings'
 
@@ -31,6 +40,7 @@ function parse(raw: string | null): GameSettings {
       sound: typeof obj.sound === 'boolean' ? obj.sound : DEFAULTS.sound,
       haptics: typeof obj.haptics === 'boolean' ? obj.haptics : DEFAULTS.haptics,
       dataSaver: typeof obj.dataSaver === 'boolean' ? obj.dataSaver : DEFAULTS.dataSaver,
+      numerals: obj.numerals === 'bn' ? 'bn' : 'en',
     }
   } catch {
     return { ...DEFAULTS }

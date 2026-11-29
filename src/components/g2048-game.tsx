@@ -13,8 +13,10 @@ import { computePlayCoins, earnPlayCoins } from '@/lib/coins'
 import { readStoredNumber, STORAGE_KEYS, useStoredNumber, writeStoredNumber } from '@/lib/game-store'
 import { submitScore, type SubmitOutcome } from '@/lib/leaderboard'
 import { fmt, getLang, useI18n } from '@/lib/i18n'
+import { formatNum, useNumFmt } from '@/lib/bn'
 import { swipeProps } from '@/lib/touch'
 import { HowToPlayButton } from '@/components/how-to-play'
+import { SrLive } from '@/components/sr-live'
 
 /* ---------------------------------- types --------------------------------- */
 
@@ -239,7 +241,7 @@ function StatBox({ label, value }: { label: string; value: number }) {
     <div className="min-w-[72px] rounded-xl border border-zinc-700/60 bg-zinc-800/80 px-3 py-1 text-center">
       <div className="text-[10px] font-bold tracking-widest text-amber-400/90">{label}</div>
       <div className="text-base font-black leading-tight tabular-nums text-white">
-        {value.toLocaleString('en-US')}
+        {formatNum(value)}
       </div>
     </div>
   )
@@ -249,6 +251,8 @@ function StatBox({ label, value }: { label: string; value: number }) {
 
 export function G2048Game({ onExit }: G2048GameProps) {
   const { t } = useI18n()
+  /* Subscribe to the numerals toggle (Phase 5) — tile digits flip live. */
+  const num = useNumFmt()
 
   /* Reactive state (render) + mirrored refs (logic) so every callback stays stable. */
   const [tiles, setTiles] = useState<Tile[]>(() => createInitialTiles())
@@ -261,6 +265,11 @@ export function G2048Game({ onExit }: G2048GameProps) {
   const historyRef = useRef<Snapshot | null>(null)
   const [sync, setSync] = useState<SubmitOutcome | null>(null)
   const [flash, setFlash] = useState<{ n: number; k: number } | null>(null)
+  /* Phase 5 — screen-reader channel: each merge announces the new score. */
+  const [srMsg, setSrMsg] = useState('')
+  /* Fresh dictionary for callbacks that must not re-create on language switch. */
+  const tRef2048 = useRef(t)
+  tRef2048.current = t
   /* Phase 4 monetization: play-coins on true game over + double-coins rewarded ad. */
   const [coinGrant, setCoinGrant] = useState<{ granted: number; base: number } | null>(null)
   const [doubled, setDoubled] = useState(false)
@@ -323,6 +332,7 @@ export function G2048Game({ onExit }: G2048GameProps) {
     if (pending.gained > 0) {
       flashSeqRef.current += 1
       setFlash({ n: pending.gained, k: flashSeqRef.current })
+      setSrMsg(`${tRef2048.current.g2048.score}: ${formatNum(scoreRef.current)}`)
       if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current)
       flashTimerRef.current = window.setTimeout(() => setFlash(null), FLASH_MS)
     }
@@ -509,6 +519,8 @@ export function G2048Game({ onExit }: G2048GameProps) {
 
   return (
     <div className="flex w-full flex-col items-center gap-4 py-2" role="application" aria-label={t.g2048.appAria}>
+      {/* Phase 5 — merge announcements for screen readers */}
+      <SrLive message={srMsg} />
       {/* HUD */}
       <div className="flex w-full max-w-[440px] flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -568,20 +580,22 @@ export function G2048Game({ onExit }: G2048GameProps) {
         {...swipeProps({ onSwipe: handleMove, threshold: SWIPE_THRESHOLD })}
       >
         <div className="relative h-full w-full">
-          {/* Empty cell backdrops */}
-          <div className="grid h-full w-full grid-cols-4 grid-rows-4" style={{ gap: 'var(--gz-gap)' }}>
+          {/* Empty cell backdrops (decorative) */}
+          <div className="grid h-full w-full grid-cols-4 grid-rows-4" style={{ gap: 'var(--gz-gap)' }} aria-hidden="true">
             {Array.from({ length: 16 }, (_, index) => (
               <div key={index} className="rounded-lg bg-zinc-800/50" />
             ))}
           </div>
 
-          {/* Tiles */}
+          {/* Tiles — visual-only layer; screen readers get score announcements
+              from the SrLive region instead of 16 changing tile nodes. */}
           {hydrated &&
             tiles.map((tile) => (
               <div
                 key={tile.id}
                 className="absolute left-0 top-0 transition-all duration-100 ease-out"
                 style={tilePosStyle(tile)}
+                aria-hidden="true"
               >
                 <motion.div
                   key={`${tile.id}-${tile.value}`}
@@ -594,7 +608,7 @@ export function G2048Game({ onExit }: G2048GameProps) {
                     tileFontSize(tile.value),
                   )}
                 >
-                  {tile.value}
+                  {formatNum(tile.value)}
                 </motion.div>
               </div>
             ))}
@@ -624,6 +638,9 @@ export function G2048Game({ onExit }: G2048GameProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                role="dialog"
+                aria-label={t.g2048.winTitle}
+                aria-live="assertive"
                 className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-stone-950/85 p-4 backdrop-blur-sm"
               >
                 <motion.div
@@ -663,6 +680,9 @@ export function G2048Game({ onExit }: G2048GameProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                role="dialog"
+                aria-label={t.g2048.loseTitle}
+                aria-live="assertive"
                 className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-stone-950/85 p-4 backdrop-blur-sm"
               >
                 <motion.div
@@ -676,11 +696,11 @@ export function G2048Game({ onExit }: G2048GameProps) {
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <div className="rounded-xl bg-white/5 p-2">
                       <div className="text-[9px] font-bold tracking-widest text-white/50">{t.g2048.score}</div>
-                      <div className="text-sm font-black text-white">{score.toLocaleString('en-US')}</div>
+                      <div className="text-sm font-black text-white">{num(score)}</div>
                     </div>
                     <div className="rounded-xl bg-white/5 p-2">
                       <div className="text-[9px] font-bold tracking-widest text-white/50">{t.g2048.maxTile}</div>
-                      <div className="text-sm font-black text-amber-300">{maxTileOf(tiles)}</div>
+                      <div className="text-sm font-black text-amber-300">{formatNum(maxTileOf(tiles))}</div>
                     </div>
                   </div>
                   {sync !== null && (

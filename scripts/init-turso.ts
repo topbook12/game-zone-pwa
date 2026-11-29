@@ -61,8 +61,15 @@ await db.execute(`
     p256dh TEXT NOT NULL,
     auth TEXT NOT NULL,
     tz INTEGER NOT NULL DEFAULT 0,
+    lang TEXT,
     created_at INTEGER NOT NULL
   )
 `)
+// Phase 5 — older databases: add the lang column if it is missing
+try {
+  await db.execute(`ALTER TABLE push_subs ADD COLUMN lang TEXT`)
+} catch {
+  /* column already exists */
+}
 
 console.log('✓ Turso ready — tables ensured at', url)

@@ -40,8 +40,10 @@ import { computePlayCoins, earnPlayCoins } from '@/lib/coins'
 import { readStoredNumber, STORAGE_KEYS, useStoredNumber, writeStoredNumber } from '@/lib/game-store'
 import { submitScore, type SubmitOutcome } from '@/lib/leaderboard'
 import { fmt, getLang, useI18n } from '@/lib/i18n'
+import { formatNum, toBn } from '@/lib/bn'
 import { updateSettings, useSettings } from '@/lib/settings'
 import { HowToPlayButton } from '@/components/how-to-play'
+import { SrLive } from '@/components/sr-live'
 
 /* ------------------------------ constants ------------------------------ */
 
@@ -152,6 +154,13 @@ export function SnakeGame({ onExit }: SnakeGameProps) {
   /* ------------------------ React mirror state ------------------------ */
   const [phase, setPhase] = useState<Phase>('menu')
   const [score, setScore] = useState(0)
+  /* Phase 5 — each orb eaten announces the score to screen readers. */
+  const [srMsg, setSrMsg] = useState('')
+  useEffect(() => {
+    if (!score) return
+    setSrMsg(fmt(t.sr.snakeAte, { n: score }))
+    // t is intentionally included: re-announcing identical text is a no-op.
+  }, [score, t])
   const [speedLabel, setSpeedLabel] = useState(BASE_STEPS.toFixed(1))
   const [result, setResult] = useState<{ score: number; record: boolean } | null>(null)
   const [sync, setSync] = useState<SubmitOutcome | null>(null)
@@ -693,6 +702,8 @@ export function SnakeGame({ onExit }: SnakeGameProps) {
       role="application"
       aria-label={t.snake.appAria}
     >
+      {/* Phase 5 — score announcements for screen readers */}
+      <SrLive message={srMsg} />
       {/* ------------------------------ HUD ------------------------------ */}
       <div className="flex w-full max-w-[440px] items-center gap-1">
         <button type="button" onClick={handleExit} aria-label={t.snake.backAria} className={ICON_BTN}>
@@ -708,15 +719,15 @@ export function SnakeGame({ onExit }: SnakeGameProps) {
         <div className="ml-auto flex flex-none items-center gap-1">
           <div className="rounded-lg border border-white/15 bg-black/40 px-1.5 py-1 text-center">
             <div className="text-[8px] font-bold tracking-[0.18em] text-zinc-400">{t.snake.score}</div>
-            <div className="text-sm font-black leading-none tabular-nums text-emerald-300">{score}</div>
+            <div className="text-sm font-black leading-none tabular-nums text-emerald-300">{formatNum(score)}</div>
           </div>
           <div className="rounded-lg border border-white/15 bg-black/40 px-1.5 py-1 text-center">
             <div className="text-[8px] font-bold tracking-[0.18em] text-zinc-400">{t.snake.best}</div>
-            <div className="text-sm font-black leading-none tabular-nums text-amber-300">{storedBest}</div>
+            <div className="text-sm font-black leading-none tabular-nums text-amber-300">{formatNum(storedBest)}</div>
           </div>
           <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-1 text-center">
             <div className="text-[8px] font-bold tracking-[0.18em] text-emerald-500/80">{t.snake.speed}</div>
-            <div className="text-sm font-black leading-none tabular-nums text-emerald-300">×{speedLabel}</div>
+            <div className="text-sm font-black leading-none tabular-nums text-emerald-300">×{settings.numerals === 'bn' ? toBn(speedLabel) : speedLabel}</div>
           </div>
           <HowToPlayButton game="snake" variant="icon" />
           <button
@@ -823,6 +834,9 @@ export function SnakeGame({ onExit }: SnakeGameProps) {
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.22 }}
+            role="dialog"
+            aria-label={t.snake.gameOver}
+            aria-live="assertive"
             className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl bg-black/75 p-5 text-center backdrop-blur-sm"
           >
             <h3 className="text-2xl font-black tracking-[0.2em] text-red-400 [text-shadow:0_0_22px_rgba(239,68,68,0.75)]">
@@ -840,7 +854,7 @@ export function SnakeGame({ onExit }: SnakeGameProps) {
             )}
             <div className="text-[10px] font-bold tracking-[0.3em] text-zinc-400">{t.snake.score}</div>
             <div className="-mt-2 text-5xl font-black tabular-nums text-emerald-300 [text-shadow:0_0_26px_rgba(16,185,129,0.8)]">
-              {result.score}
+              {formatNum(result.score)}
             </div>
             <div className="h-5 text-[11px] font-semibold">
               {sync?.status === 'synced' && (

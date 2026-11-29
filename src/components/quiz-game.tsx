@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { fmt, useI18n, getLang } from '@/lib/i18n'
 import { HowToPlayButton } from '@/components/how-to-play'
+import { SrLive } from '@/components/sr-live'
+import { formatNum, useNumFmt } from '@/lib/bn'
 import { readStoredNumber, useStoredNumber, writeStoredNumber, STORAGE_KEYS } from '@/lib/game-store'
 import { submitScore, type SubmitOutcome } from '@/lib/leaderboard'
 import { completeDaily, todaySeed } from '@/lib/daily'
@@ -58,6 +60,8 @@ interface ResultState {
 
 export function QuizGame({ onExit, daily }: QuizGameProps) {
   const { t } = useI18n()
+  /* Subscribe to the numerals toggle (Phase 5) — score digits flip live. */
+  const num = useNumFmt()
   const [phase, setPhase] = useState<Phase>('select')
   const [category, setCategory] = useState<QuizCategoryId>('gk')
   const [mode, setMode] = useState<'normal' | 'daily'>('normal')
@@ -224,6 +228,28 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
     return () => clearInterval(id)
   }, [phase, answered, qIndex])
 
+  /* Phase 5 — keyboard-only play: 1–4 picks an answer, F fires the 50:50 lifeline */
+  useEffect(() => {
+    if (phase !== 'play') return
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return
+      if (e.repeat) return
+      const idx = ['1', '2', '3', '4'].indexOf(e.key)
+      if (idx >= 0) {
+        e.preventDefault()
+        if (!removedOptions.includes(idx)) handleAnswer(idx)
+        return
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault()
+        handleFiftyFifty()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, handleAnswer, handleFiftyFifty, removedOptions])
+
   /* Advance to next question / result */
   useEffect(() => {
     if (phase !== 'play' || answered === null) return
@@ -298,21 +324,24 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
         </div>
 
         <div className="mx-auto grid w-full max-w-[560px] grid-cols-2 gap-3 sm:grid-cols-3">
-          {QUIZ_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => startQuiz(cat.id)}
-              className={`group flex flex-col items-center gap-1 rounded-2xl border-2 bg-zinc-900/80 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-800/90 active:scale-[0.98] ${cat.accent}`}
-              aria-label={fmt(t.quiz.playCatAria, { name: cat.name })}
-            >
-              <span className="text-3xl transition-transform duration-200 group-hover:scale-110">
-                {cat.emoji}
-              </span>
-              <span className="text-sm font-bold text-zinc-100">{cat.name}</span>
-              <span className="text-[11px] leading-tight text-zinc-400">{cat.description}</span>
-              <BestScoreBadge catId={cat.id} />
-            </button>
-          ))}
+          {QUIZ_CATEGORIES.map((cat) => {
+            const catT = t.quizCat[cat.id]
+            return (
+              <button
+                key={cat.id}
+                onClick={() => startQuiz(cat.id)}
+                className={`group flex flex-col items-center gap-1 rounded-2xl border-2 bg-zinc-900/80 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-800/90 active:scale-[0.98] ${cat.accent}`}
+                aria-label={fmt(t.quiz.playCatAria, { name: catT.name })}
+              >
+                <span className="text-3xl transition-transform duration-200 group-hover:scale-110">
+                  {cat.emoji}
+                </span>
+                <span className="text-sm font-bold text-zinc-100">{catT.name}</span>
+                <span className="text-[11px] leading-tight text-zinc-400">{catT.desc}</span>
+                <BestScoreBadge catId={cat.id} />
+              </button>
+            )
+          })}
         </div>
 
         {/* Phase 4 — rewarded-ad lifeline bonus for the next run */}
@@ -353,6 +382,10 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
 
     return (
       <div className="flex flex-col items-center gap-5 py-4 text-center" style={themeStyle}>
+        <SrLive
+          assertive
+          message={fmt(t.sr.quizDone, { n: result.score, c: result.correct, m: result.total })}
+        />
         <div className="flex items-center justify-center">
           <div className="rounded-full border-2 border-amber-500/40 bg-amber-500/10 p-5">
             <Trophy className="h-10 w-10 text-amber-400" />
@@ -375,7 +408,7 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
               <Star className="h-3 w-3 text-amber-400" />
               {t.common.score}
             </div>
-            <div className="mt-1 text-2xl font-bold text-amber-300">{result.score}</div>
+            <div className="mt-1 text-2xl font-bold text-amber-300">{formatNum(result.score)}</div>
           </div>
           <div className="rounded-xl border border-zinc-700/60 bg-zinc-900/70 p-4">
             <div className="flex items-center justify-center gap-1 text-[11px] text-zinc-400">
@@ -383,7 +416,7 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
               {t.quiz.correct}
             </div>
             <div className="mt-1 text-2xl font-bold text-emerald-300">
-              {result.correct}/{result.total}
+              {formatNum(result.correct)}/{formatNum(result.total)}
             </div>
           </div>
           <div className="rounded-xl border border-zinc-700/60 bg-zinc-900/70 p-4">
@@ -391,13 +424,13 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
               <Target className="h-3 w-3 text-teal-400" />
               {t.quiz.accuracy}
             </div>
-            <div className="mt-1 text-2xl font-bold text-teal-300">{accuracy}%</div>
+            <div className="mt-1 text-2xl font-bold text-teal-300">{formatNum(accuracy)}%</div>
           </div>
         </div>
 
         <p className="text-sm text-zinc-400">
           {t.quiz.bestCat}{' '}
-          <span className="font-semibold text-amber-300">{Math.max(best, result.score)}</span>
+          <span className="font-semibold text-amber-300">{formatNum(Math.max(best, result.score))}</span>
         </p>
 
         <div className="h-5 text-xs font-semibold">
@@ -499,6 +532,8 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
   if (!current) return null
 
   const catInfo = QUIZ_CATEGORIES.find((c) => c.id === current.category)
+  const catT = catInfo ? t.quizCat[catInfo.id] : null
+  const letters = t.quiz.optLetters.split(' ')
 
   return (
     <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4" style={themeStyle}>
@@ -508,7 +543,7 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
           {fmt(t.quiz.questionOf, { a: qIndex + 1, b: questions.length })}
         </span>
         <span className="font-semibold text-amber-300">
-          {t.quiz.scoreLabel} {score}
+          {t.quiz.scoreLabel} {num(score)}
         </span>
       </div>
       <Progress
@@ -533,22 +568,24 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
             timeLeft <= 5 ? 'text-red-400' : 'text-zinc-300'
           }`}
         >
-          {Math.ceil(timeLeft)}s
+          {fmt(t.quiz.secLeft, { n: Math.ceil(timeLeft) })}
         </span>
       </div>
 
       {/* Phase 4 — 50:50 lifeline (base + rewarded-ad bonus) */}
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        <span className="hidden text-[11px] text-zinc-500 sm:block">{t.quiz.keyboardHint}</span>
         <Button
           variant="outline"
           size="sm"
           onClick={handleFiftyFifty}
           disabled={lifelines <= 0 || answered !== null || removedOptions.length > 0}
           className="h-9 border-amber-500/40 bg-zinc-900/80 text-xs font-bold text-amber-300 hover:bg-zinc-800 hover:text-amber-300"
+          aria-label={t.quiz.fiftyAria}
         >
           50:50
           <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 text-[10px] text-amber-300">
-            ×{lifelines}
+            ×{formatNum(lifelines)}
           </span>
         </Button>
       </div>
@@ -561,12 +598,16 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
         </div>
       )}
 
-      {/* question card */}
-      <div className="rounded-2xl border border-zinc-700/70 bg-zinc-900/90 p-5 shadow-xl">
-        {catInfo && (
+      {/* question card — aria-live so each new question is announced */}
+      <div
+        className="rounded-2xl border border-zinc-700/70 bg-zinc-900/90 p-5 shadow-xl"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {catT && (
           <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-zinc-800 px-3 py-1 text-xs text-zinc-300">
-            <span>{catInfo.emoji}</span>
-            {catInfo.name}
+            <span aria-hidden="true">{catInfo?.emoji}</span>
+            {catT.name}
           </div>
         )}
         <h2 className="text-lg font-bold leading-relaxed text-zinc-100 sm:text-xl">
@@ -599,7 +640,7 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
             >
               <span className="flex items-center gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-zinc-500/40 text-xs opacity-80">
-                  {['A', 'B', 'C', 'D'][idx]}
+                  {letters[idx] ?? ['A', 'B', 'C', 'D'][idx]}
                 </span>
                 {opt}
               </span>
@@ -610,9 +651,11 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
         })}
       </div>
 
-      {/* feedback */}
+      {/* feedback — announced immediately by screen readers */}
       {answered !== null && (
         <div
+          aria-live="assertive"
+          aria-atomic="true"
           className={`rounded-xl border px-4 py-3 text-center text-sm font-semibold ${
             answered === current.answer
               ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300'
@@ -638,7 +681,7 @@ function BestScoreBadge({ catId }: { catId: QuizCategoryId }) {
   const best = useStoredNumber(STORAGE_KEYS.quizBest(catId))
   return (
     <span className="mt-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300">
-      {t.quiz.bestBadge} {best}
+      {t.quiz.bestBadge} {formatNum(best)}
     </span>
   )
 }

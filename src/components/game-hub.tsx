@@ -31,6 +31,7 @@ import { HowToPlayButton } from '@/components/how-to-play'
 import { PushReminderButton } from '@/components/push-reminder-button'
 import { GameErrorBoundary } from '@/components/error-boundary'
 import { useI18n } from '@/lib/i18n'
+import { useNumFmt } from '@/lib/bn'
 import { useStoredNumber } from '@/lib/game-store'
 import { useCoins } from '@/lib/coins'
 import { captureReferral, getAvatar } from '@/lib/profile'
@@ -143,6 +144,9 @@ export function GameHub() {
   /** Reads localStorage reactively — updates instantly when a game finishes */
   const plays = useStoredNumber('gz-plays')
   const coins = useCoins()
+  /* Hydration-safe number formatter (SSR + first paint = Latin digits,
+     then flips to ০-৯ for players who chose Bangla numerals). */
+  const num = useNumFmt()
   const racingBest = useStoredNumber('gz-racing-best')
   const quizBest = useStoredNumber('gz-quiz-best-gk')
   const g2048Best = useStoredNumber('gz-g2048-best')
@@ -288,7 +292,7 @@ export function GameHub() {
               aria-label={t.coins.shopAria}
             >
               <Palette className="h-4 w-4" aria-hidden="true" />
-              <span className="tabular-nums">🪙 {coins.balance}</span>
+              <span className="tabular-nums">🪙 {num(coins.balance)}</span>
             </Button>
             <Button
               size="sm"
@@ -486,21 +490,21 @@ export function GameHub() {
                 <Card className="border-zinc-800 bg-zinc-900/60">
                   <CardContent className="flex flex-col items-center gap-0.5 p-3 text-center">
                     <Gauge className="mb-1 h-4 w-4 text-amber-400" aria-hidden="true" />
-                    <span className="text-lg font-bold text-amber-300">{racingBest}</span>
+                    <span className="text-lg font-bold text-amber-300">{num(racingBest)}</span>
                     <span className="text-[10px] text-zinc-400 sm:text-xs">{t.hub.statRacing}</span>
                   </CardContent>
                 </Card>
                 <Card className="border-zinc-800 bg-zinc-900/60">
                   <CardContent className="flex flex-col items-center gap-0.5 p-3 text-center">
                     <Brain className="mb-1 h-4 w-4 text-emerald-400" aria-hidden="true" />
-                    <span className="text-lg font-bold text-emerald-300">{quizBest}</span>
+                    <span className="text-lg font-bold text-emerald-300">{num(quizBest)}</span>
                     <span className="text-[10px] text-zinc-400 sm:text-xs">{t.hub.statQuiz}</span>
                   </CardContent>
                 </Card>
                 <Card className="border-zinc-800 bg-zinc-900/60">
                   <CardContent className="flex flex-col items-center gap-0.5 p-3 text-center">
                     <Gamepad2 className="mb-1 h-4 w-4 text-teal-400" aria-hidden="true" />
-                    <span className="text-lg font-bold text-teal-300">{plays}</span>
+                    <span className="text-lg font-bold text-teal-300">{num(plays)}</span>
                     <span className="text-[10px] text-zinc-400 sm:text-xs">{t.hub.statPlays}</span>
                   </CardContent>
                 </Card>

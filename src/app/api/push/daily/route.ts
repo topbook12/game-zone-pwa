@@ -10,17 +10,39 @@
  * Free tier: VAPID keys cost nothing; one run/day on Vercel Hobby cron.
  */
 import { NextRequest, NextResponse } from 'next/server'
-import webpush from 'web-push'
+// Turbopack's static analysis can't see web-push's CJS default export —
+// use the named functions directly (same module, no interop guesswork).
+import { sendNotification, setVapidDetails } from 'web-push'
 import { getTurso } from '@/lib/turso'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const PAYLOAD = JSON.stringify({
+// Phase 5: the reminder copy follows the player's chosen UI language.
+// Subscriptions saved before Phase 5 have lang = NULL → keep the old
+// bilingual fallback so nobody silently loses their reminder.
+const PAYLOADS: Record<string, string> = {
+  en: JSON.stringify({
+    title: '🎮 Game Zone',
+    body: '🏁 Today’s challenge is ready — keep your streak 🔥',
+    url: '/',
+  }),
+  bn: JSON.stringify({
+    title: '🎮 গেম জোন',
+    body: '🏁 আজকের ডেইলি চ্যালেঞ্জ রেডি! স্ট্রিক ধরে রাখুন 🔥',
+    url: '/',
+  }),
+}
+const PAYLOAD_DEFAULT = JSON.stringify({
   title: '🎮 Game Zone',
   body: '🏁 আজকের ডেইলি চ্যালেঞ্জ রেডি! Today’s challenge is ready — keep your streak 🔥',
   url: '/',
 })
+
+function payloadFor(lang: unknown): string {
+  if (typeof lang === 'string' && PAYLOADS[lang]) return PAYLOADS[lang]
+  return PAYLOAD_DEFAULT
+}
 
 function authorized(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET
@@ -40,12 +62,19 @@ export async function GET(req: NextRequest) {
   if (!publicKey || !privateKey) {
     return NextResponse.json({ error: 'vapid not configured' }, { status: 503 })
   }
-  webpush.setVapidDetails('mailto:game-zone@example.com', publicKey, privateKey)
+  setVapidDetails('mailto:game-zone@example.com', publicKey, privateKey)
 
   let rows
   try {
+    // Phase 5 migration: guarantee the lang column exists before selecting it
+    // (idempotent — throws "duplicate column" once present, which we ignore).
+    try {
+      await getTurso().execute(`ALTER TABLE push_subs ADD COLUMN lang TEXT`)
+    } catch {
+      /* column already there */
+    }
     const rs = await getTurso().execute({
-      sql: `SELECT endpoint, p256dh, auth, tz FROM push_subs`,
+      sql: `SELECT endpoint, p256dh, auth, tz, lang FROM push_subs`,
     })
     rows = rs.rows
   } catch (err) {
@@ -67,12 +96,12 @@ export async function GET(req: NextRequest) {
       continue
     }
     try {
-      await webpush.sendNotification(
+      await sendNotification(
         {
           endpoint: String(row.endpoint),
           keys: { p256dh: String(row.p256dh), auth: String(row.auth) },
         },
-        PAYLOAD
+        payloadFor(row.lang)
       )
       sent += 1
     } catch (err) {

@@ -18,15 +18,25 @@ export const CARD_ARIA = {
 } as const
 
 /** Pre-seed localStorage before any app script runs. */
-export async function seed(page: Page, opts?: { premium?: boolean }) {
+export async function seed(
+  page: Page,
+  opts?: {
+    premium?: boolean
+    /** UI language ('en' default). */
+    lang?: 'en' | 'bn'
+    /** Bangla-digit score display mode (Phase 5). */
+    numerals?: 'en' | 'bn'
+  }
+) {
+  const lang = opts?.lang ?? 'en'
   await page.addInitScript(
-    ({ premium }) => {
+    ({ premium, lang, numerals }) => {
       try {
         localStorage.setItem('gz-welcome', 'done')
-        localStorage.setItem('gz-lang', 'en')
+        localStorage.setItem('gz-lang', lang)
         localStorage.setItem(
           'gz-settings',
-          JSON.stringify({ sound: false, haptics: false, dataSaver: true })
+          JSON.stringify({ sound: false, haptics: false, dataSaver: true, numerals })
         )
         if (premium) {
           localStorage.setItem(
@@ -46,7 +56,7 @@ export async function seed(page: Page, opts?: { premium?: boolean }) {
         /* storage blocked — tests will surface it */
       }
     },
-    { premium: opts?.premium ?? false }
+    { premium: opts?.premium ?? false, lang, numerals: opts?.numerals ?? 'en' }
   )
 
   /* Hermetic + offline-first proof: the UI must survive every API failing. */

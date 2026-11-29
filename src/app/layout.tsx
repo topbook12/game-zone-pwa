@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/react";
+import { MotionConfig } from "framer-motion";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { PwaRegister } from "@/components/pwa-register";
@@ -55,11 +56,15 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground [font-family:var(--font-geist-sans),system-ui,sans-serif]`}
       >
-        {children}
-        <Toaster />
-        <PwaRegister />
-        {/* Privacy-friendly page-view analytics — no cookies, Vercel free tier */}
-        <Analytics />
+        {/* Phase 5: every framer-motion animation calms down automatically when
+            the OS asks for reduced motion (reducedMotion="user"). */}
+        <MotionConfig reducedMotion="user">
+          {children}
+          <Toaster />
+          <PwaRegister />
+          {/* Privacy-friendly page-view analytics — no cookies, Vercel free tier */}
+          <Analytics />
+        </MotionConfig>
       </body>
     </html>
   );

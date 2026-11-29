@@ -25,7 +25,8 @@ async function raceToHub(page: import('@playwright/test').Page, isMobile: boolea
   } else {
     await page.keyboard.press('p')
   }
-  await expect(page.getByText('PAUSED')).toBeVisible()
+  /* Heading role — the Phase 5 sr-only live region also says "Game paused." */
+  await expect(page.getByRole('heading', { name: 'PAUSED' })).toBeVisible()
   await page.getByRole('button', { name: 'EXIT TO HUB' }).click()
   await expect(
     page.getByRole('button', { name: CARD_ARIA.racing }).first()

@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Check, Crown, Palette, Sparkles, Paintbrush } from 'lucide-react'
 import { useI18n, fmt } from '@/lib/i18n'
+import { formatNum } from '@/lib/bn'
 import {
   COSMETICS,
   buyCosmetic,
@@ -132,7 +133,7 @@ export function ShopDialog({ open, onOpenChange }: Props) {
                   ? t.shop.vipOnly
                   : item.price === 0
                     ? t.shop.free
-                    : `🪙 ${item.price}`}
+                    : `🪙 ${formatNum(item.price)}`}
             </p>
           </div>
           <ItemPreview item={item} />
@@ -157,7 +158,7 @@ export function ShopDialog({ open, onOpenChange }: Props) {
             className="h-8 bg-amber-500 font-bold text-stone-950 hover:bg-amber-400"
             onClick={() => buy(item)}
           >
-            {item.price === 0 ? t.shop.buy : `${t.shop.buy} 🪙${item.price}`}
+            {item.price === 0 ? t.shop.buy : `${t.shop.buy} 🪙${formatNum(item.price)}`}
           </Button>
         )}
       </div>
@@ -176,7 +177,7 @@ export function ShopDialog({ open, onOpenChange }: Props) {
           <div className="mt-1 flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2">
             <span className="text-xs font-semibold text-amber-200/80">{t.shop.balance}</span>
             <span className="text-lg font-black text-amber-300" aria-label={t.coins.balanceAria}>
-              🪙 {coins.balance}
+              🪙 {formatNum(coins.balance)}
             </span>
           </div>
         </DialogHeader>

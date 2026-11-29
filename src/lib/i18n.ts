@@ -7,6 +7,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
+import { formatNum } from '@/lib/bn'
 
 export type Lang = 'en' | 'bn'
 
@@ -71,7 +72,7 @@ const en = {
     installStep3: 'Or open the menu (⋮) → "Add to Home screen"',
     installStep4: 'Launch it like a real app from your home screen — works offline too!',
     installNote: 'After the first load, all games run completely offline',
-    footerCopyright: 'Game Zone © 2025 • Version 2.7',
+    footerCopyright: 'Game Zone © 2025 • Version 2.8',
     footerOffline: 'Offline-ready PWA',
   },
   premium: {
@@ -236,6 +237,22 @@ const en = {
     bestBadge: 'Best:',
     dailyBadge: 'DAILY CHALLENGE',
     dailyDone: 'Today’s daily quiz is done — come back tomorrow! ✅',
+    optLetters: 'A B C D',
+    secLeft: '{n}s',
+    fiftyAria: '50:50 lifeline — removes two wrong options',
+    keyboardHint: 'Keyboard: press 1–4 to answer',
+  },
+  quizCat: {
+    gk: { name: 'General', desc: 'World & everyday knowledge' },
+    science: { name: 'Science', desc: 'Matter, life & the universe' },
+    history: { name: 'History', desc: 'Empires, wars & milestones' },
+    geography: { name: 'Geography', desc: 'Earth, rivers & mountains' },
+    sports: { name: 'Sports', desc: 'Cricket, football & more' },
+    tech: { name: 'Technology', desc: 'Computers & the internet' },
+    movies: { name: 'Movies', desc: 'Films, superheroes & animation' },
+    bd: { name: 'Bangladesh GK', desc: 'Bangladesh history, culture & places' },
+    math: { name: 'Math Blitz', desc: 'Fast mental math challenges' },
+    mixed: { name: 'Mixed', desc: 'Everything together' },
   },
   racing: {
     appAria: 'Turbo Rush racing game',
@@ -288,6 +305,11 @@ const en = {
     raceAgain: 'RACE AGAIN',
     mainMenu: 'MAIN MENU',
     go: 'GO!',
+    checkpoint: '+{n}s  CHECKPOINT',
+    dailyCircuit: 'DAILY CIRCUIT · {d}',
+    srStatus: 'Score {n}. Time left {m} seconds.',
+    srFinal: 'Time up. Final score {n}.',
+    srPaused: 'Game paused.',
   },
   g2048: {
     appAria: '2048 Fusion puzzle game',
@@ -488,6 +510,8 @@ const en = {
     dataSaver: 'Data & graphics saver',
     dataSaverDesc: 'Lower 3D detail — smoother on weak phones, saves battery',
     language: 'Language',
+    numerals: 'Bangla numerals',
+    numeralsDesc: 'Show scores with Bangla digits — ১২৩',
     reset: 'Reset progress',
     resetDesc:
       'Erases scores, coins, badges, cosmetics and your profile from this phone. Cannot be undone.',
@@ -506,6 +530,10 @@ const en = {
     storageClear: 'Clear cached files',
     storageClearDesc: 'Frees space. Scores, coins and progress stay untouched. Needs internet to refill.',
     storageCleared: 'Cached files cleared — they refill next time you are online',
+  },
+  sr: {
+    quizDone: 'Quiz complete. Score {n}. {c} of {m} correct.',
+    snakeAte: 'Score {n}.',
   },
   error: {
     title: 'Oops — the game hit a snag',
@@ -581,7 +609,7 @@ const bn: Dict = {
     installStep3: 'অথবা মেনু (⋮) → "Add to Home screen"',
     installStep4: 'হোম স্ক্রিন থেকে আসল অ্যাপের মতো চালু করুন — অফলাইনেও চলবে!',
     installNote: 'প্রথমবার লোডের পর সব গেম সম্পূর্ণ অফলাইনে চলে',
-    footerCopyright: 'গেম জোন © ২০২৫ • ভার্সন ২.৭',
+    footerCopyright: 'গেম জোন © ২০২৫ • ভার্সন ২.৮',
     footerOffline: 'অফলাইন-রেডি PWA',
   },
   premium: {
@@ -746,6 +774,22 @@ const bn: Dict = {
     bestBadge: 'সেরা:',
     dailyBadge: 'আজকের চ্যালেঞ্জ',
     dailyDone: 'আজকের ডেইলি কুইজ শেষ — কাল আবার আসুন! ✅',
+    optLetters: 'ক খ গ ঘ',
+    secLeft: '{n} সে',
+    fiftyAria: '৫০:৫০ লাইফলাইন — দুটি ভুল উত্তর বাদ যাবে',
+    keyboardHint: 'কীবোর্ড: ১–৪ চাপলেই উত্তর হবে',
+  },
+  quizCat: {
+    gk: { name: 'সাধারণ', desc: 'বিশ্ব ও দৈনন্দিন জ্ঞান' },
+    science: { name: 'বিজ্ঞান', desc: 'পদার্থ, প্রাণ ও মহাবিশ্ব' },
+    history: { name: 'ইতিহাস', desc: 'সাম্রাজ্য, যুদ্ধ ও মাইলফলক' },
+    geography: { name: 'ভূগোল', desc: 'পৃথিবী, নদী ও পাহাড়' },
+    sports: { name: 'খেলাধুলা', desc: 'ক্রিকেট, ফুটবল আরও অনেক কিছু' },
+    tech: { name: 'প্রযুক্তি', desc: 'কম্পিউটার ও ইন্টারনেট' },
+    movies: { name: 'সিনেমা', desc: 'চলচ্চিত্র, সুপারহিরো ও অ্যানিমেশন' },
+    bd: { name: 'বাংলাদেশ জিকে', desc: 'বাংলাদেশের ইতিহাস, সংস্কৃতি ও স্থান' },
+    math: { name: 'গণিত ব্লিটজ', desc: 'দ্রুত মানসিক গণিত চ্যালেঞ্জ' },
+    mixed: { name: 'মিক্সড', desc: 'সবকিছু একসাথে' },
   },
   racing: {
     appAria: 'Turbo Rush রেসিং গেম',
@@ -798,6 +842,11 @@ const bn: Dict = {
     raceAgain: 'আবার রেস',
     mainMenu: 'মূল মেনু',
     go: 'যাও!',
+    checkpoint: '+{n}s  চেকপয়েন্ট',
+    dailyCircuit: 'ডেইলি সার্কিট · {d}',
+    srStatus: 'স্কোর {n}। {m} সেকেন্ড বাকি।',
+    srFinal: 'সময় শেষ। চূড়ান্ত স্কোর {n}।',
+    srPaused: 'গেম পজ হয়েছে।',
   },
   g2048: {
     appAria: '2048 Fusion পাজল গেম',
@@ -997,6 +1046,8 @@ const bn: Dict = {
     dataSaver: 'ডেটা ও গ্রাফিক্স সেভার',
     dataSaverDesc: 'কম 3D ডিটেইল — দুর্বল ফোনে মসৃণ, ব্যাটারিও বাঁচে',
     language: 'ভাষা',
+    numerals: 'বাংলা সংখ্যা',
+    numeralsDesc: 'স্কোর বাংলা সংখ্যায় দেখাবে — ১২৩',
     reset: 'প্রগ্রেস রিসেট',
     resetDesc: 'এই ফোন থেকে স্কোর, কয়েন, ব্যাজ, কসমেটিকস ও প্রোফাইল মুছে যাবে। ফেরানো যাবে না।',
     resetConfirmTitle: 'সব মুছে ফেলবেন?',
@@ -1013,6 +1064,10 @@ const bn: Dict = {
     storageClear: 'ক্যাশ ফাইল মুছুন',
     storageClearDesc: 'জায়গা খালি হবে। স্কোর, কয়েন ও প্রোগ্রেস অক্ষত থাকবে। রিফিল করতে ইন্টারনেট লাগবে।',
     storageCleared: 'ক্যাশ ফাইল মুছে ফেলা হয়েছে — অনলাইনে এলে আবার ভরে যাবে',
+  },
+  sr: {
+    quizDone: 'কুইজ শেষ। স্কোর {n}। {m}-এর মধ্যে {c} সঠিক।',
+    snakeAte: 'স্কোর {n}।',
   },
   error: {
     title: 'উফ — গেমে একটা সমস্যা হলো',
@@ -1074,7 +1129,13 @@ export function useI18n(): { lang: Lang; t: Dict } {
   return { lang, t: STRINGS[lang] }
 }
 
-/** Handy template helper: "Question {a}/{b}" → fmt(t.quiz.questionOf, { a: 1, b: 10 }). */
+/** Handy template helper: "Question {a}/{b}" → fmt(t.quiz.questionOf, { a: 1, b: 10 }).
+ *  Numeric vars render through the Bangla-numerals setting (Phase 5) — string
+ *  vars (names, dates, answers) pass through untouched. */
 export function fmt(template: string, vars: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''))
+  return template.replace(/\{(\w+)\}/g, (_, key) => {
+    const v = vars[key]
+    if (typeof v === 'number') return formatNum(v)
+    return String(v ?? '')
+  })
 }

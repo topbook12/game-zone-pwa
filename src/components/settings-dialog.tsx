@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   Database,
   Eraser,
+  Hash,
   Languages,
   Leaf,
   Settings,
@@ -36,8 +37,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { getLang, setLang, useI18n, type Lang } from '@/lib/i18n'
-import { resetProgress, updateSettings, useSettings } from '@/lib/settings'
+import { fmt, getLang, setLang, useI18n, type Lang } from '@/lib/i18n'
+import { resetProgress, updateSettings, useSettings, type Numerals } from '@/lib/settings'
+import { formatNum } from '@/lib/bn'
 
 /** Gear trigger for the hub header. */
 export function SettingsButton() {
@@ -164,6 +166,40 @@ export function SettingsDialog({
               </div>
             </Row>
 
+            {/* Bangla numerals (Phase 5): score digits mode — 123 or ১২৩ */}
+            <Row
+              icon={<Hash className="h-4 w-4" aria-hidden="true" />}
+              label={t.settings.numerals}
+              desc={t.settings.numeralsDesc}
+            >
+              <div
+                className="flex items-center overflow-hidden rounded-lg border border-zinc-700 bg-zinc-950"
+                role="group"
+                aria-label={t.settings.numerals}
+              >
+                {(
+                  [
+                    { id: 'en' as Numerals, label: '123' },
+                    { id: 'bn' as Numerals, label: '১২৩' },
+                  ]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateSettings({ numerals: opt.id })}
+                    aria-pressed={settings.numerals === opt.id}
+                    className={`min-h-9 px-3 text-xs font-bold transition ${
+                      settings.numerals === opt.id
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </Row>
+
             {/* Storage manager (Phase 4): usage + clear-cache, scores safe */}
             <StorageSection />
 
@@ -240,12 +276,13 @@ function Row({
   )
 }
 
-/** Bytes → human size (EN units in both languages — universal on phones). */
+/** Bytes → human size (EN units in both languages — universal on phones).
+ *  Digits follow the Bangla-numerals setting (Phase 5). */
 function fmtBytes(b: number): string {
   if (!Number.isFinite(b) || b < 0) return '—'
-  if (b < 1024) return `${b} B`
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`
-  return `${(b / (1024 * 1024)).toFixed(1)} MB`
+  if (b < 1024) return `${formatNum(b)} B`
+  if (b < 1024 * 1024) return `${formatNum(Math.round(b / 1024))} KB`
+  return `${formatNum(Number((b / (1024 * 1024)).toFixed(1)))} MB`
 }
 
 /**
@@ -343,7 +380,7 @@ function StorageSection() {
 
       {queueN > 0 && (
         <p className="mt-2 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300">
-          {t.settings.storageQueue.replace('{n}', String(queueN))}
+          {fmt(t.settings.storageQueue, { n: queueN })}
         </p>
       )}
 

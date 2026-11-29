@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ShareButton } from '@/components/share-button'
 import { useI18n, fmt } from '@/lib/i18n'
+import { formatNum, useNumFmt } from '@/lib/bn'
 import { LEVELS, LEVEL_COUNT, isSolved, slideVehicle, starsFor, type Vehicle } from '@/lib/parking/levels'
 import { canPlayParking, isPremiumActive } from '@/lib/premium'
 import { earnPlayCoins, computePlayCoins } from '@/lib/coins'
@@ -95,6 +96,8 @@ interface Props {
 
 export function ParkingGame({ onExit }: Props) {
   const { t } = useI18n()
+  /* Subscribe to the numerals toggle (Phase 5) — move counts flip live. */
+  const num = useNumFmt()
 
   /* gate — re-evaluated on mount; premium flag change re-renders via hook */
   const gateAllowed = useMemo(() => canPlayParking(), [])
@@ -342,14 +345,14 @@ export function ParkingGame({ onExit }: Props) {
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-zinc-400">
               <span className="rounded-full bg-zinc-800/80 px-3 py-1">{fmt(t.parking.statSolved, { n: solvedCount })}</span>
               <span className="rounded-full bg-zinc-800/80 px-3 py-1">
-                {t.common.best} {readStoredNumber(BEST_KEY, 0)}
+                {t.common.best} {formatNum(readStoredNumber(BEST_KEY, 0))}
               </span>
             </div>
           </CardContent>
         </Card>
 
         {/* level grid */}
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3" role="grid" aria-label={t.parking.title}>
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-3" role="group" aria-label={t.parking.title}>
           {LEVELS.map((lv, i) => {
             const n = i + 1
             const stars = progress.stars[String(n)] ?? 0
@@ -366,9 +369,9 @@ export function ParkingGame({ onExit }: Props) {
                       ? 'border-amber-500/50 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
                       : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
                 }`}
-                aria-label={`${t.parking.levelAria} ${n}${locked ? ' 🔒' : stars > 0 ? ' ⭐'.repeat(stars) : ''}`}
+                aria-label={`${t.parking.levelAria} ${formatNum(n)}${locked ? ' 🔒' : stars > 0 ? ' ⭐'.repeat(stars) : ''}`}
               >
-                {locked ? <Lock className="h-4 w-4" aria-hidden="true" /> : n}
+                {locked ? <Lock className="h-4 w-4" aria-hidden="true" /> : formatNum(n)}
                 {!locked && stars > 0 && (
                   <span className="absolute bottom-1 flex" aria-hidden="true">
                     {[1, 2, 3].map((s) => (
@@ -407,11 +410,11 @@ export function ParkingGame({ onExit }: Props) {
         >
           <ChevronLeft className="h-4 w-4" />
           <span className="hidden sm:inline">{t.parking.levels}</span>
-          <span className="tabular-nums"> {levelIdx + 1}</span>
+          <span className="tabular-nums"> {formatNum(levelIdx + 1)}</span>
         </Button>
         <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400">
-          <span className="rounded-full bg-zinc-800/80 px-3 py-1">
-            {fmt(t.parking.movesLabel, { n: moves })} · {t.parking.parLabel} {par}
+          <span className="rounded-full bg-zinc-800/80 px-3 py-1" role="status" aria-live="polite">
+            {fmt(t.parking.movesLabel, { n: moves })} · {t.parking.parLabel} {num(par)}
           </span>
           <Button
             size="sm"
@@ -586,7 +589,8 @@ export function ParkingGame({ onExit }: Props) {
                 </p>
                 {coinGrant && (
                   <p className="text-sm font-bold text-amber-300">
-                    🪙 +{coinGrant.granted} {premium ? '×2 VIP' : ''}
+                    🪙 {fmt(t.coins.earned, { n: coinGrant.granted })}
+                    {premium ? ` · ${t.coins.premiumX2}` : ''}
                   </p>
                 )}
                 {newBestTotal && <p className="text-xs font-bold text-emerald-300">{t.parking.newRecord}</p>}

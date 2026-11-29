@@ -25,6 +25,7 @@ import {
   type TopCache,
 } from '@/lib/leaderboard'
 import { useI18n } from '@/lib/i18n'
+import { formatNum } from '@/lib/bn'
 
 interface Props {
   open: boolean
@@ -99,7 +100,7 @@ function TopList({
             </span>
             <span className="shrink-0 text-xs text-zinc-400">{formatWhen(row.at)}</span>
             <span className="shrink-0 text-sm font-bold text-amber-300">
-              {row.score.toLocaleString('en-US')}
+              {formatNum(row.score)}
             </span>
           </li>
         )

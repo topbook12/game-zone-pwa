@@ -23,6 +23,8 @@ const SubSchema = z.object({
   }),
   /** getTimezoneOffset() minutes (UTC − local). Lets the cron hit ~7 PM local. */
   tz: z.number().int().min(-900).max(900),
+  /** UI language for the daily-reminder copy (Phase 5). Optional → 'en'. */
+  lang: z.enum(['en', 'bn']).optional(),
 })
 
 const UnsubSchema = z.object({
@@ -41,13 +43,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'invalid payload' }, { status: 400 })
   }
   const { endpoint, keys } = parsed.data.subscription
+  const lang = parsed.data.lang ?? 'en'
   try {
+    // Phase 5 migration: older databases lack the lang column. ALTER is a
+    // no-op error (duplicate column) once it exists — safe to run every time.
+    try {
+      await getTurso().execute(`ALTER TABLE push_subs ADD COLUMN lang TEXT`)
+    } catch {
+      /* column already there */
+    }
     await getTurso().execute({
-      sql: `INSERT INTO push_subs (endpoint, p256dh, auth, tz, created_at)
-            VALUES (?, ?, ?, ?, ?)
+      sql: `INSERT INTO push_subs (endpoint, p256dh, auth, tz, lang, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(endpoint) DO UPDATE
-              SET p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz`,
-      args: [endpoint, keys.p256dh, keys.auth, parsed.data.tz, Date.now()],
+              SET p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, lang = excluded.lang`,
+      args: [endpoint, keys.p256dh, keys.auth, parsed.data.tz, lang, Date.now()],
     })
     return NextResponse.json({ ok: true })
   } catch (err) {
