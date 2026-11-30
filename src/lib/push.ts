@@ -46,8 +46,15 @@ function urlBase64ToUint8Array(base64: string) {
   return out
 }
 
-/** Ask permission, subscribe, register on the server. Idempotent. */
-export async function enableReminder(): Promise<EnableResult> {
+/**
+ * Ask permission, subscribe, register on the server. Idempotent.
+ * Phase 6: `opts.owner` (dashboard only) flags this device as the owner's so
+ * uptime alerts + weekly digests target it. The API enforces the key too.
+ */
+export async function enableReminder(opts?: {
+  owner?: boolean
+  key?: string
+}): Promise<EnableResult> {
   if (!isPushSupported()) return 'unsupported'
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
   if (!publicKey) return 'unsupported'
@@ -71,6 +78,8 @@ export async function enableReminder(): Promise<EnableResult> {
         tz: new Date().getTimezoneOffset(),
         /* Phase 5: the daily reminder is written in the player's language. */
         lang: getLang(),
+        /* Phase 6: owner flag travels only through the admin dashboard. */
+        ...(opts?.owner ? { owner: 1, key: opts?.key ?? '' } : {}),
       }),
     })
     if (!res.ok) throw new Error('subscribe failed')

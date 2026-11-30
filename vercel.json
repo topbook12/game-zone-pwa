@@ -6,6 +6,14 @@
     {
       "path": "/api/push/daily",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/uptime",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/digest",
+      "schedule": "0 9 * * 0"
     }
   ]
 }

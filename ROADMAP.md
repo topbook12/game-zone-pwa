@@ -67,13 +67,13 @@ AND invisible quality infrastructure. One release per 10 days, quality > speed.
 
 ## Phase 6 — Advanced tooling II: observability (Day 51–60) 📡
 > Goal: the owner sees problems before players report them — $0 tooling.
-- [ ] Tiny error reporter: `window.onerror` + `unhandledrejection` → POST `/api/log` → Turso table (rate-limited, no third-party service)
-- [ ] Web Vitals collection via the same endpoint (LCP/INP/CLS per device class)
-- [ ] Owner admin page (secret path): recent errors, live version, DB row counts, sync-queue health
-- [ ] Daily uptime cron: health ping; if unhealthy → Web Push alert to the owner's own device
-- [ ] Weekly digest: plays/coins/errors summary as a push to owner (Sunday)
+- [x] Tiny error reporter: `window.onerror` + `unhandledrejection` → POST `/api/log` → Turso table (rate-limited, no third-party service) — *new `src/lib/observer.ts` agent armed in PwaRegister: catches uncaught exceptions + promise rejections with stacks, sendBeacon-first (survives tab close) with fetch-keepalive fallback, hard budget per session (12 sends · 2 s pacing · max 3 per distinct message), stacks clipped 1.6 KB; `/api/log` validates with zod, 30 req/min sliding-window per-IP limit, writes `client_logs` (kind/message/detail/page/ua/device_class/version/session), always 204 so logging can never nag clients; errors are filtered to real exceptions (resource-load noise skipped) and the agent is structurally incapable of throwing*
+- [x] Web Vitals collection via the same endpoint (LCP/INP/CLS per device class) — *official `web-vitals` package (+~2 KB gzip): TTFB/FCP/CLS/LCP/INP each POST once per page with `rating` (good/needs-improvement/poor) and a cheap honest device tier (`deviceMemory`/cores → low/mid/high); vitals skip the burst gap (one-shot senders) while sharing the session budget — the admin page aggregates medians/p75/poor-counts per metric*
+- [x] Owner admin page (secret path): recent errors, live version, DB row counts, sync-queue health — *`/owner` (noindex, never linked, renders only after key unlock; `?key=` is accepted then stripped from the URL bar, sessionStorage keeps it per-tab): `GET /api/owner/status?key=$OWNER_KEY` returns everything in one round-trip — DB up/down, row counts for all 8 tables (null-safe for older DBs), plays/errors 24 h + 7 d, last 25 errors with expandable stacks, vitals aggregates, queue events, uptime history; sync-queue health is instrumented client-side (offline-queued scores, flush failures, stuck >10 min) via the same observer pipe; auto-refresh 60 s when visible, honest offline/401 states; English-only by design (ops tool, keeps player bundle clean)*
+- [x] Daily uptime cron: health ping; if unhealthy → Web Push alert to the owner's own device — *`/api/cron/uptime` (Vercel cron 04:00 UTC = 10:00 Dhaka, Bearer CRON_SECRET): probes `SELECT 1` + counts 24 h player errors, records an `uptime_log` row (pruned to last 400), alerts owner-flagged subscriptions via `sendOwnerPush` on DB-down or error spike (>50/day); owner devices are registered through the admin console ("Enable owner alerts" → push subscribe with `owner: 1`, gated by `OWNER_KEY` server-side — players can never self-flag; SW notification tags now honor payload `tag` so `gz-alert` never overwrites a daily reminder)*
+- [x] Weekly digest: plays/coins/errors summary as a push to owner (Sunday) — *`/api/cron/digest` (Sundays 09:00 UTC = 15:00 Dhaka): 7 aggregates over the free DB (plays + unique devices, top games, coin ledger earned/spent incl. ad coins, error count + top-3 messages, new subs, uptime score) composed into one ≤4 KB push (`gz-digest` tag) to owner devices; both crons are also readable JSON endpoints for manual checks*
 
-**Milestone:** "it's broken" reports become "we knew before you did".
+**Milestone:** "it's broken" reports become "we knew before you did". *(v2.9.0 · SW v16 · 3 new observability robots in `e2e/10-observability.spec.ts` — errors/vitals interception, admin-page live-data render, key-gate resilience; still $0: Turso rows + Vercel cron + Web Push, no third-party service)*
 
 ## Phase 7 — Content & fairness (Day 61–70) 🎯
 > Goal: more to do, and everyone trusts the leaderboard.
@@ -117,5 +117,6 @@ AND invisible quality infrastructure. One release per 10 days, quality > speed.
 ## Owner manual actions (outside my reach)
 1. **Vercel token** → unblock the deploy pipeline fix (Phase 1, Day 1–2) — *the current blocker*
 2. **GitHub token reset** (security hygiene — old token exposed in chat) — when issuing the new token grant **`repo` + `workflow` scopes**; `workflow` is required to push `.github/workflows/ci.yml` (the robots' CI). Then say the word and I push the `ci-workflow` branch
-3. Optional: custom domain (৳/year) for a branded URL
-4. Optional: real ad-network account approval (adapter is ready — one constant swap)
+3. **OWNER_KEY env var** (Phase 6) — set it on Vercel (any long random string) to lock the admin console; then open `game-zone-pwa.vercel.app/owner?key=<that key>`, and tap **Enable owner alerts** so uptime alerts + the Sunday digest reach your phone. Without it the console is key-open (dev convenience, same as CRON_SECRET)
+4. Optional: custom domain (৳/year) for a branded URL
+5. Optional: real ad-network account approval (adapter is ready — one constant swap)

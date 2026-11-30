@@ -10,6 +10,7 @@
 
 import { unlockAchievement } from '@/lib/achievements'
 import { getLang } from '@/lib/i18n'
+import { reportEvent } from '@/lib/observer'
 
 const DEVICE_KEY = 'gz-device-id'
 const NAME_KEY = 'gz-player-name'
@@ -110,6 +111,8 @@ export async function submitScore(game: GameId, score: number): Promise<SubmitOu
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     enqueue({ game, player, deviceId, score, ts })
+    // Phase 6: sync-queue health — the owner sees how often scores go offline
+    reportEvent('score queued offline', { game })
     return { status: 'offline' }
   }
 
@@ -175,6 +178,13 @@ export async function flushScoreQueue(): Promise<number> {
   }
   if (queue.length === 0) return 0
 
+  // Phase 6: sync-queue health — items stuck >10 min are a smell the owner
+  // sees on the admin page (rejected scores don't requeue, so this is real).
+  const oldest = Math.min(...queue.map((q) => q.ts))
+  if (Date.now() - oldest > 10 * 60_000) {
+    reportEvent('sync queue stuck >10 min', { size: queue.length })
+  }
+
   let sent = 0
   const remaining: QueueItem[] = []
   for (const item of queue) {
@@ -196,7 +206,11 @@ export async function flushScoreQueue(): Promise<number> {
     }
   }
   try {
-    if (remaining.length > 0) window.localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining))
+    if (remaining.length > 0) {
+      window.localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining))
+      // Phase 6: flush could not deliver everything — owner dashboard shows it
+      reportEvent('score flush failed', { remaining: remaining.length })
+    }
   } catch {
     /* ignore */
   }

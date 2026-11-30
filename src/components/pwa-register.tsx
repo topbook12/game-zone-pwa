@@ -7,6 +7,7 @@ import { initLeaderboardSync } from '@/lib/leaderboard'
 import { initCoinSync } from '@/lib/coins'
 import { initPremiumSync } from '@/lib/premium'
 import { initCloudSync } from '@/lib/cloud'
+import { initObserver } from '@/lib/observer'
 import { APP_VERSION } from '@/lib/app-version'
 import { useI18n } from '@/lib/i18n'
 
@@ -16,6 +17,7 @@ import { useI18n } from '@/lib/i18n'
  *  2. Starts the leaderboard sync loop (flushes queued scores when online).
  *  3. Shows an offline banner (games keep working, scores queue).
  *  4. Shows a "new version" card when a updated SW is waiting (skipWaiting).
+ *  5. Phase 6: arms the observability agent (errors + Web Vitals → /api/log).
  */
 
 /** Reactive navigator.onLine (hydration safe). */
@@ -59,11 +61,13 @@ export function PwaRegister() {
     const offCoins = initCoinSync()
     const offPremium = initPremiumSync()
     const offCloud = initCloudSync()
+    const offObserver = initObserver()
     return () => {
       offScores()
       offCoins()
       offPremium()
       offCloud()
+      offObserver()
     }
   }, [])
 

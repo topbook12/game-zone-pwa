@@ -72,4 +72,42 @@ try {
   /* column already exists */
 }
 
+// Phase 6 — owner device flag on push subscriptions (uptime alerts + digest)
+try {
+  await db.execute(`ALTER TABLE push_subs ADD COLUMN owner INTEGER DEFAULT 0`)
+} catch {
+  /* column already exists */
+}
+
+// Phase 6 — client observability sink (errors / Web Vitals / queue health)
+await db.execute(`
+  CREATE TABLE IF NOT EXISTS client_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    value REAL,
+    rating TEXT,
+    detail TEXT,
+    page TEXT,
+    ua TEXT,
+    device_class TEXT,
+    version TEXT,
+    session TEXT,
+    created_at INTEGER NOT NULL
+  )
+`)
+await db.execute(
+  `CREATE INDEX IF NOT EXISTS idx_logs_kind_time ON client_logs (kind, created_at)`
+)
+
+// Phase 6 — daily uptime probe history (cron prunes to the last 400 rows)
+await db.execute(`
+  CREATE TABLE IF NOT EXISTS uptime_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ok INTEGER NOT NULL,
+    detail TEXT,
+    created_at INTEGER NOT NULL
+  )
+`)
+
 console.log('✓ Turso ready — tables ensured at', url)

@@ -1,5 +1,5 @@
 /* Game Zone — Service Worker (PWA offline support + Web Push) */
-const CACHE_NAME = 'game-zone-v15';
+const CACHE_NAME = 'game-zone-v16';
 const CORE_ASSETS = [
   '/',
   '/manifest.json',
@@ -134,7 +134,9 @@ self.addEventListener('push', (event) => {
       body: data.body || 'Daily challenge is ready!',
       icon: '/icons/icon-192.png',
       badge: '/icons/favicon-64.png',
-      tag: 'gz-daily',
+      // Phase 6: payload may carry its own tag so owner alerts (gz-alert /
+      // gz-digest) never overwrite a daily reminder already on screen.
+      tag: data.tag || 'gz-daily',
       renotify: true,
       vibrate: [80, 40, 80],
       data: { url: data.url || '/' },
