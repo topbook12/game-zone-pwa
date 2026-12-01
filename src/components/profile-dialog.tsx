@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   User,
   Trophy,
-  Crown,
+  Award,
   Gamepad2,
   Copy,
   Check,
@@ -30,15 +30,15 @@ import {
   setAvatar,
   getRefCode,
   getProfileStats,
-  getWeeklyWins,
-  bumpWeeklyWin,
   getInvitedCount,
   type ProfileStats,
 } from '@/lib/profile'
-import { fetchTopScores, getPlayerName, setPlayerName, getDeviceId, type GameId } from '@/lib/leaderboard'
+import { getPlayerName, setPlayerName, type GameId } from '@/lib/leaderboard'
+import { fetchSeason, myBadges, type MyBadge } from '@/lib/season'
 import { referralUrl } from '@/lib/share'
 import { useI18n } from '@/lib/i18n'
 import { formatNum } from '@/lib/bn'
+import { monthLabel } from '@/lib/tournament'
 
 interface Props {
   open: boolean
@@ -53,9 +53,9 @@ const GAME_LABEL: Record<GameId, { emoji: string; key: 'racing' | 'quiz' | 'g204
   parking: { emoji: '🅿️', key: 'parking' },
 }
 
-/** Weekly tournament crowns — detected from the live weekly top-10 lists. */
-function useWeeklyCrowns(open: boolean, refreshKey: number) {
-  const [crowns, setCrowns] = useState<GameId[]>([])
+/** Monthly season badges — top-3 finishes per game per month (Phase 7). */
+function useSeasonBadges(open: boolean, refreshKey: number) {
+  const [badges, setBadges] = useState<MyBadge[]>([])
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -64,20 +64,10 @@ function useWeeklyCrowns(open: boolean, refreshKey: number) {
     const id = window.setTimeout(async () => {
       setLoading(true)
       try {
-        const deviceId = getDeviceId()
-        const games: GameId[] = ['racing', 'quiz', 'g2048', 'snake']
-        const found: GameId[] = []
-        const results = await Promise.all(games.map((g) => fetchTopScores(g, 10, 'weekly')))
-        results.forEach((cache, i) => {
-          const top = cache.rows[0]
-          if (top && top.device === deviceId && top.score > 0) {
-            found.push(games[i])
-            bumpWeeklyWin(games[i])
-          }
-        })
-        if (!cancelled) setCrowns(found)
+        const cache = await fetchSeason()
+        if (!cancelled) setBadges(myBadges(cache.data))
       } catch {
-        /* offline — crowns stay as-is */
+        /* offline — badges fall back to whatever the cache had */
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -88,10 +78,10 @@ function useWeeklyCrowns(open: boolean, refreshKey: number) {
     }
   }, [open, refreshKey])
 
-  return { crowns, loading }
+  return { badges, loading }
 }
 
-/** Player profile card — avatar, stats, weekly crowns, invite link. */
+/** Player profile card — avatar, stats, season badges, invite link. */
 export function ProfileDialog({ open, onOpenChange }: Props) {
   const { t } = useI18n()
   const [stats, setStats] = useState<ProfileStats | null>(null)
@@ -101,7 +91,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
   const [invited, setInvited] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const { crowns, loading: crownsLoading } = useWeeklyCrowns(open, refreshKey)
+  const { badges, loading: badgesLoading } = useSeasonBadges(open, refreshKey)
 
   /* Read client-only values after mount (hydration safe) */
   useEffect(() => {
@@ -147,7 +137,7 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
       plays: 0,
       achievementsUnlocked: 0,
       achievementsTotal: 14,
-      weeklyWins: getWeeklyWins(),
+      weeklyWins: 0,
       bests: { racing: 0, quiz: 0, g2048: 0, snake: 0, parking: 0 },
     }
 
@@ -248,36 +238,44 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
               <span className="text-[10px] text-zinc-400">{t.profile.statAch}</span>
             </div>
             <div className="flex flex-col items-center gap-0.5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-2.5 text-center">
-              <Crown className="mb-0.5 h-4 w-4 text-orange-400" aria-hidden="true" />
-              <span className="text-lg font-bold text-orange-300">{statsSafe.weeklyWins}</span>
-              <span className="text-[10px] text-zinc-400">{t.profile.statCrowns}</span>
+              <Award className="mb-0.5 h-4 w-4 text-orange-400" aria-hidden="true" />
+              <span className="text-lg font-bold text-orange-300">
+                {formatNum(badges.filter((b) => !b.live).length)}
+              </span>
+              <span className="text-[10px] text-zinc-400">{t.profile.statSeason}</span>
             </div>
           </div>
 
-          {/* This week's crowns */}
+          {/* Monthly season badges (Phase 7 — replaces weekly crowns) */}
           <div>
             <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              <Crown className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
-              {t.profile.weeklyTitle}
+              <Award className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
+              {t.profile.seasonTitle}
             </p>
-            {crownsLoading ? (
+            {badgesLoading ? (
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                 …
               </div>
-            ) : crowns.length > 0 ? (
+            ) : badges.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
-                {crowns.map((g) => (
-                  <Badge
-                    key={g}
-                    className="border-amber-500/40 bg-amber-500/15 text-amber-300"
+                {badges.map((b) => (
+                  <span
+                    key={`${b.month}-${b.game}-${b.rank}`}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                      b.live
+                        ? 'border-amber-400/30 bg-amber-500/10 text-amber-200/80'
+                        : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                    }`}
                   >
-                    👑 {t.profile.weeklyChamp} {GAME_LABEL[g].emoji}
-                  </Badge>
+                    {b.rank === 1 ? '🥇' : b.rank === 2 ? '🥈' : '🥉'}{' '}
+                    {t.hub[`${b.game}Title` as const]} · {monthLabel(b.month)}
+                    {b.live ? ' ⏳' : ''}
+                  </span>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-zinc-400">{t.profile.weeklyNone}</p>
+              <p className="text-xs text-zinc-400">{t.profile.seasonNone}</p>
             )}
           </div>
 

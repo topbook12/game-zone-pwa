@@ -110,4 +110,26 @@ await db.execute(`
   )
 `)
 
+// Phase 7 — quiz per-category leaderboards: category column on scores
+try {
+  await db.execute(`ALTER TABLE scores ADD COLUMN cat TEXT`)
+} catch {
+  /* column already exists */
+}
+
+// Phase 7 — anti-cheat #2: shadow-flagged scores for the owner review list
+await db.execute(`
+  CREATE TABLE IF NOT EXISTS score_flags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game TEXT NOT NULL,
+    player TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    detail TEXT,
+    created_at INTEGER NOT NULL
+  )
+`)
+await db.execute(`CREATE INDEX IF NOT EXISTS idx_flags_time ON score_flags (created_at)`)
+
 console.log('✓ Turso ready — tables ensured at', url)

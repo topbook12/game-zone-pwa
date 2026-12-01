@@ -32,6 +32,8 @@ import { getCosmetic, useCosmetics } from '@/lib/cosmetics'
 import {
   QUIZ_CATEGORIES,
   QUIZ_QUESTIONS,
+  DIFFICULTY_KEY,
+  DIFFICULTY_STYLE,
   pickQuizQuestions,
   pickDailyQuizQuestions,
   type QuizCategoryId,
@@ -274,7 +276,7 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
           setCoinsGranted(earnPlayCoins('quiz', score))
         }
         setSync(null)
-        submitScore('quiz', score)
+        submitScore('quiz', score, category)
           .then(setSync)
           .catch(() => setSync({ status: 'queued' }))
         setPhase('result')
@@ -605,9 +607,17 @@ export function QuizGame({ onExit, daily }: QuizGameProps) {
         aria-atomic="true"
       >
         {catT && (
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-zinc-800 px-3 py-1 text-xs text-zinc-300">
-            <span aria-hidden="true">{catInfo?.emoji}</span>
-            {catT.name}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-800 px-3 py-1 text-xs text-zinc-300">
+              <span aria-hidden="true">{catInfo?.emoji}</span>
+              {catT.name}
+            </span>
+            <span
+              data-testid="quiz-difficulty"
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${DIFFICULTY_STYLE[current.difficulty]}`}
+            >
+              {t.quiz[DIFFICULTY_KEY[current.difficulty]]}
+            </span>
           </div>
         )}
         <h2 className="text-lg font-bold leading-relaxed text-zinc-100 sm:text-xl">

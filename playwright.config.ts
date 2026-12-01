@@ -26,6 +26,13 @@ export default defineConfig({
     trace: 'retain-on-failure',
     actionTimeout: 15_000,
     navigationTimeout: 45_000,
+    /* Block the service worker in tests: the SW claims clients on activation
+     * and answers /api/* with its own fetch — which page.route cannot
+     * intercept, so hermetic API blackouts silently leaked to the network
+     * (observed as real 502s once the SW activated mid-test). Blocking it
+     * makes every /api/* interception deterministic and keeps the robots
+     * testing app-level offline behavior (UI fallbacks, caches). */
+    serviceWorkers: 'block',
   },
   webServer: {
     command: 'bunx next start',

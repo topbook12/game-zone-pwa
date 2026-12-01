@@ -11,6 +11,7 @@ import {
   ListChecks,
   RefreshCw,
   Server,
+  ShieldAlert,
   XCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -49,6 +50,17 @@ interface UptimeRow {
   at: number
 }
 
+interface FlagRow {
+  id: number
+  game: string
+  player: string
+  device: string
+  score: number
+  reason: string
+  detail: string | null
+  at: number
+}
+
 interface OwnerStatus {
   version: string
   dbUp: boolean
@@ -72,6 +84,9 @@ interface OwnerStatus {
   vitals?: LogRow[]
   queue?: LogRow[]
   uptime?: UptimeRow[]
+  flags?: FlagRow[]
+  flags24h?: number | null
+  flags7d?: number | null
 }
 
 /* ------------------------------ helpers ------------------------------ */
@@ -103,6 +118,12 @@ const RATING_COLOR: Record<string, string> = {
   good: 'text-emerald-300',
   'needs-improvement': 'text-amber-300',
   poor: 'text-rose-300',
+}
+
+const REASON_STYLE: Record<string, string> = {
+  'device-jump': 'bg-amber-500/15 text-amber-300',
+  'cold-outlier': 'bg-rose-500/15 text-rose-300',
+  burst: 'bg-violet-500/15 text-violet-300',
 }
 
 /* ------------------------------ small views ------------------------------ */
@@ -498,6 +519,41 @@ export function OwnerDashboard() {
             </div>
           ) : (
             <p className="text-sm text-stone-500">No vitals collected yet.</p>
+          )}
+        </Section>
+
+        {/* fairness — anti-cheat #2 shadow flags (Phase 7) */}
+        <Section icon={<ShieldAlert className="h-4 w-4 text-amber-300" />} title={`Fairness review — shadow-flagged scores (${n(status?.flags24h)} in 24 h · ${n(status?.flags7d)} in 7 d)`}>
+          <p className="mb-3 text-xs text-stone-500">
+            Scores statistically far outside their device&apos;s / the game&apos;s distribution.
+            Shadow-only: accepted for players, listed here for review — false positives never punish anyone.
+          </p>
+          {status?.flags && status.flags.length > 0 ? (
+            <ul className="max-h-96 space-y-2 overflow-y-auto pr-1" data-testid="flag-rows">
+              {status.flags.map((f) => (
+                <li key={f.id} className="rounded-lg border border-stone-800 bg-stone-950/60 p-2.5 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${REASON_STYLE[f.reason] ?? 'bg-stone-800 text-stone-300'}`}
+                      >
+                        {f.reason}
+                      </span>
+                      <span className="min-w-0 truncate text-stone-200">
+                        {f.player} · {f.game} · {nf.format(f.score)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs text-stone-500">{ago(f.at)}</span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-stone-500">
+                    <span>device {f.device.slice(0, 8)}…</span>
+                    {f.detail && <span>{f.detail}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-stone-500">Nothing flagged — the board is clean (or traffic is still small).</p>
           )}
         </Section>
 

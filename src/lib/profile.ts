@@ -6,10 +6,9 @@
  * profile dialog triggers while open.
  */
 
-import { readStoredNumber, writeStoredNumber, notifyStoreChange, STORAGE_KEYS } from '@/lib/game-store'
+import { readStoredNumber, notifyStoreChange, STORAGE_KEYS } from '@/lib/game-store'
 import { getDeviceId, type GameId } from '@/lib/leaderboard'
 import { unlockedCount, achievementsTotal } from '@/lib/achievements'
-import { weekKey } from '@/lib/tournament'
 
 /* ------------------------------ avatar ------------------------------ */
 
@@ -110,25 +109,14 @@ export async function getInvitedCount(): Promise<number> {
   }
 }
 
-/* ------------------------------ weekly crowns ------------------------------ */
+/* ------------------------------ weekly crowns (legacy) ------------------------------ */
 
 const WINS_KEY = 'gz-week-wins'
 
+/** Legacy weekly-crown counter — kept in sync for cloud saves; UI now shows
+ *  monthly season badges (Phase 7). */
 export function getWeeklyWins(): number {
   return readStoredNumber(WINS_KEY, 0)
-}
-
-/** Record a weekly #1 finish — at most once per game per ISO week. */
-export function bumpWeeklyWin(game: GameId): void {
-  if (typeof window === 'undefined') return
-  try {
-    const marker = `gz-week-win-${game}-${weekKey()}`
-    if (window.localStorage.getItem(marker)) return
-    window.localStorage.setItem(marker, '1')
-    writeStoredNumber(WINS_KEY, readStoredNumber(WINS_KEY, 0) + 1)
-  } catch {
-    /* ignore */
-  }
 }
 
 /* ------------------------------ profile stats ------------------------------ */

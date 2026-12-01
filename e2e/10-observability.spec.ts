@@ -1,4 +1,5 @@
 import { test, expect, type Route } from '@playwright/test'
+import { APP_VERSION } from '../src/lib/app-version'
 import { seed } from './helpers'
 
 /**
@@ -79,7 +80,7 @@ test.describe('observability', () => {
     const sample = payloads.find((p) => p.kind === 'error')
     expect(sample).toBeTruthy()
     expect(String(sample?.page)).toBe('/')
-    expect(String(sample?.version)).toBe('2.9.0')
+    expect(String(sample?.version)).toBe(APP_VERSION)
     expect(['low', 'mid', 'high']).toContain(String(sample?.device))
 
     // The crash must NOT have taken the hub down.
@@ -94,7 +95,7 @@ test.describe('observability', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          version: '2.9.0',
+          version: APP_VERSION,
           dbUp: true,
           ts: Date.now(),
           counts: {
@@ -121,17 +122,17 @@ test.describe('observability', () => {
               detail: 'Error: robot mock error\n    at robot',
               page: '/',
               device: 'low',
-              version: '2.9.0',
+              version: APP_VERSION,
               session: 'abc123',
               at: Date.now() - 60_000,
             },
           ],
           vitals: [
-            { id: 2, message: 'LCP', value: 1200, rating: 'good', detail: null, page: '/', device: 'mid', version: '2.9.0', session: 'abc123', at: Date.now() },
-            { id: 3, message: 'LCP', value: 5200, rating: 'poor', detail: null, page: '/', device: 'low', version: '2.9.0', session: 'def456', at: Date.now() },
+            { id: 2, message: 'LCP', value: 1200, rating: 'good', detail: null, page: '/', device: 'mid', version: APP_VERSION, session: 'abc123', at: Date.now() },
+            { id: 3, message: 'LCP', value: 5200, rating: 'poor', detail: null, page: '/', device: 'low', version: APP_VERSION, session: 'def456', at: Date.now() },
           ],
           queue: [
-            { id: 4, message: 'score flush failed', value: null, rating: null, detail: '{"remaining":1}', page: '/', device: 'low', version: '2.9.0', session: 'ghi789', at: Date.now() },
+            { id: 4, message: 'score flush failed', value: null, rating: null, detail: '{"remaining":1}', page: '/', device: 'low', version: APP_VERSION, session: 'ghi789', at: Date.now() },
           ],
           uptime: [
             { ok: true, detail: null, at: Date.now() - 3_600_000 },
@@ -141,7 +142,7 @@ test.describe('observability', () => {
       })
     )
     await page.route('**/api/version', (route: Route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: '2.9.0' }) })
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: APP_VERSION }) })
     )
 
     // ?key= unlocks and is stripped from the URL bar

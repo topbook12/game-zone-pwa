@@ -10,6 +10,7 @@
  *   - Web Vitals rows (aggregated in the dashboard)
  *   - sync-queue health events (flush failures)
  *   - uptime probe history
+ *   - fairness: shadow-flagged scores (Phase 7 anti-cheat #2) + review list
  *
  * Auth: `?key=` or `x-owner-key` must equal $OWNER_KEY (open when unset —
  * local dev). no-store: an owner dashboard is always live data.
@@ -57,6 +58,22 @@ function ensureObservabilitySchema(): Promise<void> {
           created_at INTEGER NOT NULL
         )
       `)
+      // Phase 7 — shadow-flagged scores for the fairness review list
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS score_flags (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          game TEXT NOT NULL,
+          player TEXT NOT NULL,
+          device_id TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          reason TEXT NOT NULL,
+          detail TEXT,
+          created_at INTEGER NOT NULL
+        )
+      `)
+      await db.execute(
+        `CREATE INDEX IF NOT EXISTS idx_flags_time ON score_flags (created_at)`
+      )
       try {
         await db.execute(`ALTER TABLE push_subs ADD COLUMN owner INTEGER DEFAULT 0`)
       } catch {
@@ -128,6 +145,39 @@ async function recentLogs(kind: string, limit: number): Promise<LogRow[]> {
   }
 }
 
+interface FlagRow {
+  id: number
+  game: string
+  player: string
+  device: string
+  score: number
+  reason: string
+  detail: string | null
+  at: number
+}
+
+/** Recent shadow-flagged scores for the fairness review list (Phase 7). */
+async function recentFlags(limit: number): Promise<FlagRow[]> {
+  try {
+    const rs = await getTurso().execute({
+      sql: `SELECT id, game, player, device_id, score, reason, detail, created_at
+            FROM score_flags ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
+    })
+    return rs.rows.map((r) => ({
+      id: num(r.id),
+      game: String(r.game ?? ''),
+      player: String(r.player ?? ''),
+      device: String(r.device_id ?? ''),
+      score: num(r.score),
+      reason: String(r.reason ?? ''),
+      detail: r.detail === null ? null : String(r.detail).slice(0, 300),
+      at: num(r.created_at),
+    }))
+  } catch {
+    return []
+  }
+}
+
 /* ------------------------------ GET ------------------------------ */
 
 export async function GET(req: NextRequest) {
@@ -158,9 +208,12 @@ export async function GET(req: NextRequest) {
       subs24h,
       plays24h,
       plays7d,
+      flags24h,
+      flags7d,
       errRows,
       vitalRows,
       queueRows,
+      flagRows,
       uptimeRows,
     ] = await Promise.all([
       count('scores'),
@@ -176,9 +229,12 @@ export async function GET(req: NextRequest) {
       count('push_subs', `WHERE created_at >= ${day1}`),
       count('scores', `WHERE created_at >= ${day1}`),
       count('scores', `WHERE created_at >= ${week}`),
+      count('score_flags', `WHERE created_at >= ${day1}`),
+      count('score_flags', `WHERE created_at >= ${week}`),
       recentLogs('error', 25),
       recentLogs('vitals', 40),
       recentLogs('queue', 15),
+      recentFlags(25),
       (async () => {
         try {
           const rs = await getTurso().execute(
@@ -219,6 +275,9 @@ export async function GET(req: NextRequest) {
         vitals: vitalRows,
         queue: queueRows,
         uptime: uptimeRows,
+        flags: flagRows,
+        flags24h,
+        flags7d,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     )

@@ -77,12 +77,12 @@ AND invisible quality infrastructure. One release per 10 days, quality > speed.
 
 ## Phase 7 — Content & fairness (Day 61–70) 🎯
 > Goal: more to do, and everyone trusts the leaderboard.
-- [ ] Parking: +20 levels (graduated difficulty), star ratings per level
-- [ ] Quiz: +60 questions (Bangladesh GK emphasis), difficulty tags, per-category leaderboards
-- [ ] Anti-cheat #2: server-side outlier detection (score distribution per device), shadow-flag + review list in admin page
-- [ ] Monthly season badges (replaces plain weekly crowns) + hall-of-fame screen
+- [x] Parking: +20 levels (graduated difficulty), star ratings per level — *levels 41-60 with exact pars 22-31 continuing the curve (par 2 → 31); boards harvested with exact-A* + solution-path extraction + local-search perturbation (`scripts/tmp/gen-parking-60.ts`, `harvest-parking.ts`), every one re-verified (60/60 pars reproduced, boards bounds/overlap-checked); star ratings per level already shipped in Phase 5 — pool badge now reads 0/180*
+- [x] Quiz: +60 questions (Bangladesh GK emphasis), difficulty tags, per-category leaderboards — *bank grew 90 → 150 (BD GK 10 → 30); every question tagged easy/medium/hard with a live chip in play + EN/BN labels; `scores` table gained a `cat` column (runtime ALTER, offline-queue carries it too), quiz submits its category, and the leaderboard's quiz tab grew scrollable category chips (All + 9) that work through the offline cache*
+- [x] Anti-cheat #2: server-side outlier detection (score distribution per device), shadow-flag + review list in admin page — *shadow-only (never rejects): device-jump (score > 2× device max beyond 4σ of its own history, n ≥ 5), cold-outlier (6σ beyond the game's global distribution on a device with < 5 rows, global stats cached 10 min), burst (≥ 5 rows/device in 60 s); flags land in `score_flags` and surface in the Owner Console "Fairness review" section with reason chips + 24 h/7 d counts*
+- [x] Monthly season badges (replaces plain weekly crowns) + hall-of-fame screen — *`GET /api/season` computes top-3 podiums per game for the current month (live) + the last 6 completed months straight from `scores` (SQL window functions, one query per month, edge-cached 5 min — no cron, no table, $0); new Hall of Fame dialog (opened from the leaderboard) renders live standings + frozen seasons and survives offline via the local cache; profile card swapped weekly crowns → season badges with medal chips; device match = pure client-side filter*
 
-**Milestone:** deeper content, tournament integrity.
+**Milestone:** deeper content, tournament integrity. *(v2.10.0 · SW v17 · 4 new robots in `e2e/11-content.spec.ts` — 60-level grid, difficulty chips, category chips + offline-safe Hall of Fame, season-badge profile; parking star math unchanged, pars exact across all 60 levels)*
 
 ## Phase 8 — New game #1: Bangla Word Puzzle (Day 71–80) 🔤
 > Goal: viral, zero-asset, fully offline daily habit (Wordle-style, Bangla words).

@@ -1,5 +1,5 @@
 /* Game Zone — Service Worker (PWA offline support + Web Push) */
-const CACHE_NAME = 'game-zone-v16';
+const CACHE_NAME = 'game-zone-v17';
 const CORE_ASSETS = [
   '/',
   '/manifest.json',

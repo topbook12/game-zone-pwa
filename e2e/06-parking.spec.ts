@@ -15,7 +15,7 @@ test.describe('parking', () => {
     await openGame(page, CARD_ARIA.parking)
 
     /* Level select */
-    await expect(page.getByText('Solved: 0/40')).toBeVisible()
+    await expect(page.getByText('Solved: 0/60')).toBeVisible()
     await page.getByRole('button', { name: 'Level 1', exact: true }).click()
 
     await expect(page.getByText(/0 moves/)).toBeVisible()

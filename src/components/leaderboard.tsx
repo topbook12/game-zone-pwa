@@ -26,6 +26,8 @@ import {
 } from '@/lib/leaderboard'
 import { useI18n } from '@/lib/i18n'
 import { formatNum } from '@/lib/bn'
+import { QUIZ_CATEGORIES, type QuizCategoryId } from '@/lib/quiz-questions'
+import { HallOfFame } from '@/components/hall-of-fame-dialog'
 
 interface Props {
   open: boolean
@@ -113,6 +115,8 @@ function TopList({
 export function Leaderboard({ open, onOpenChange }: Props) {
   const { t } = useI18n()
   const [tab, setTab] = useState<GameId>('racing')
+  /** Quiz per-category leaderboard (Phase 7) — 'all' = every quiz run. */
+  const [quizCat, setQuizCat] = useState<'all' | QuizCategoryId>('all')
   /** Scores per game per period — undefined = still loading (skeleton). */
   const [byGame, setByGame] = useState<
     Partial<Record<GameId, Partial<Record<Period, TopCache>>>>
@@ -126,6 +130,8 @@ export function Leaderboard({ open, onOpenChange }: Props) {
   const [youDevice, setYouDevice] = useState('')
   const [editing, setEditing] = useState(false)
   const [savedFlash, setSavedFlash] = useState(false)
+  /** Hall of Fame (monthly seasons) — opened on top of this dialog. */
+  const [hofOpen, setHofOpen] = useState(false)
 
   /* Flush queued scores once on mount + whenever the device comes back online */
   useEffect(() => initLeaderboardSync(), [])
@@ -139,11 +145,12 @@ export function Leaderboard({ open, onOpenChange }: Props) {
     return () => window.clearTimeout(id)
   }, [])
 
-  /* Fetch top scores whenever the dialog opens / tab / period changes / refresh clicked */
+  /* Fetch top scores whenever the dialog opens / tab / period / quiz category changes */
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    fetchTopScores(tab, 10, period).then((cache) => {
+    const cat = tab === 'quiz' && quizCat !== 'all' ? quizCat : undefined
+    fetchTopScores(tab, 10, period, cat).then((cache) => {
       if (!cancelled) {
         setByGame((prev) => ({ ...prev, [tab]: { ...prev[tab], [period]: cache } }))
       }
@@ -151,7 +158,7 @@ export function Leaderboard({ open, onOpenChange }: Props) {
     return () => {
       cancelled = true
     }
-  }, [open, tab, period, reloadKey])
+  }, [open, tab, period, quizCat, reloadKey])
 
   const refresh = useCallback(() => setReloadKey((k) => k + 1), [])
 
@@ -169,7 +176,7 @@ export function Leaderboard({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md border-zinc-800 bg-stone-950 text-zinc-100 sm:rounded-2xl">
+      <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto border-zinc-800 bg-stone-950 text-zinc-100 sm:rounded-2xl [scrollbar-width:thin]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg font-extrabold">
             <Trophy className="h-5 w-5 text-amber-400" />
@@ -301,6 +308,44 @@ export function Leaderboard({ open, onOpenChange }: Props) {
             />
           </TabsContent>
           <TabsContent value="quiz">
+            {/* Phase 7 — per-category leaderboard chips */}
+            <div
+              className="mb-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]"
+              role="group"
+              aria-label={t.board.catAria}
+              data-testid="quiz-cat-chips"
+            >
+              <button
+                type="button"
+                onClick={() => setQuizCat('all')}
+                aria-pressed={quizCat === 'all'}
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                  quizCat === 'all'
+                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                    : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {t.board.catAll}
+              </button>
+              {QUIZ_CATEGORIES.filter((c) => c.id !== 'mixed').map((cat) => {
+                const active = quizCat === cat.id
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setQuizCat(cat.id)}
+                    aria-pressed={active}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                        : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    <span aria-hidden="true">{cat.emoji}</span> {t.quizCat[cat.id].name}
+                  </button>
+                )
+              })}
+            </div>
             <TopList
               cache={byGame.quiz?.[period]}
               emptyLabel={emptyLabel}
@@ -346,17 +391,29 @@ export function Leaderboard({ open, onOpenChange }: Props) {
               </>
             )}
           </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300"
-            onClick={refresh}
-            aria-label={t.board.refreshAria}
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${!cache ? 'animate-spin' : ''}`} />
-            {t.board.refresh}
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-amber-500/40 bg-amber-500/10 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20"
+              onClick={() => setHofOpen(true)}
+            >
+              🏆 {t.board.hofBtn}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 text-zinc-400 hover:bg-zinc-800 hover:text-amber-300"
+              onClick={refresh}
+              aria-label={t.board.refreshAria}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${!cache ? 'animate-spin' : ''}`} />
+              {t.board.refresh}
+            </Button>
+          </div>
         </div>
+
+        <HallOfFame open={hofOpen} onOpenChange={setHofOpen} />
       </DialogContent>
     </Dialog>
   )

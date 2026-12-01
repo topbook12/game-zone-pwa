@@ -15,7 +15,8 @@ import { reportEvent } from '@/lib/observer'
 const DEVICE_KEY = 'gz-device-id'
 const NAME_KEY = 'gz-player-name'
 const QUEUE_KEY = 'gz-score-queue'
-const TOP_CACHE_KEY = (game: string, period: Period) => `gz-top-cache-${game}-${period}`
+const TOP_CACHE_KEY = (game: string, period: Period, cat?: string) =>
+  cat ? `gz-top-cache-${game}-${period}-${cat}` : `gz-top-cache-${game}-${period}`
 
 export type GameId = 'racing' | 'quiz' | 'g2048' | 'snake' | 'parking'
 
@@ -44,6 +45,8 @@ interface QueueItem {
   deviceId: string
   score: number
   ts: number
+  /** Quiz category — per-category leaderboards (Phase 7). */
+  cat?: string
 }
 
 /* ------------------------------ identity ------------------------------ */
@@ -97,7 +100,11 @@ export function setPlayerName(name: string): string {
 
 /* ------------------------------ submit ------------------------------ */
 
-export async function submitScore(game: GameId, score: number): Promise<SubmitOutcome> {
+export async function submitScore(
+  game: GameId,
+  score: number,
+  cat?: string
+): Promise<SubmitOutcome> {
   const player = getPlayerName()
   const deviceId = getDeviceId()
   const ts = Date.now()
@@ -110,7 +117,7 @@ export async function submitScore(game: GameId, score: number): Promise<SubmitOu
   }
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    enqueue({ game, player, deviceId, score, ts })
+    enqueue({ game, player, deviceId, score, ts, cat })
     // Phase 6: sync-queue health — the owner sees how often scores go offline
     reportEvent('score queued offline', { game })
     return { status: 'offline' }
@@ -120,7 +127,7 @@ export async function submitScore(game: GameId, score: number): Promise<SubmitOu
     const res = await fetch('/api/scores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ game, player, deviceId, score, ts }),
+      body: JSON.stringify({ game, player, deviceId, score, ts, cat }),
     })
     if (res.status === 422 || res.status === 429) {
       // Anti-cheat said no (implausible score / posting too fast) — drop it
@@ -228,31 +235,33 @@ export interface TopCache {
 export async function fetchTopScores(
   game: GameId,
   limit = 10,
-  period: Period = 'all'
+  period: Period = 'all',
+  cat?: string
 ): Promise<TopCache> {
   // Offline → serve local cache immediately
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return readTopCache(game, period)
+    return readTopCache(game, period, cat)
   }
   try {
-    const res = await fetch(`/api/scores?game=${game}&limit=${limit}&period=${period}`)
+    const catQ = cat ? `&cat=${encodeURIComponent(cat)}` : ''
+    const res = await fetch(`/api/scores?game=${game}&limit=${limit}&period=${period}${catQ}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = (await res.json()) as { scores: ScoreRow[] }
     const cache: TopCache = { rows: data.scores ?? [], ts: Date.now(), stale: false }
     try {
-      window.localStorage.setItem(TOP_CACHE_KEY(game, period), JSON.stringify(cache))
+      window.localStorage.setItem(TOP_CACHE_KEY(game, period, cat), JSON.stringify(cache))
     } catch {
       /* ignore */
     }
     return cache
   } catch {
-    return readTopCache(game, period)
+    return readTopCache(game, period, cat)
   }
 }
 
-function readTopCache(game: GameId, period: Period): TopCache {
+function readTopCache(game: GameId, period: Period, cat?: string): TopCache {
   try {
-    const raw = window.localStorage.getItem(TOP_CACHE_KEY(game, period))
+    const raw = window.localStorage.getItem(TOP_CACHE_KEY(game, period, cat))
     if (raw) {
       const parsed = JSON.parse(raw) as TopCache
       return { ...parsed, stale: true }
